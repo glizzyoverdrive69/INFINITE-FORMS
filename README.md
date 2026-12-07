@@ -1,11 +1,12 @@
+[README.md](https://github.com/user-attachments/files/35964590/README.md)
 # Infinite Forms
 
 **Tools to work smarter, not harder.**
 
 A native DaVinci Resolve Studio automation panel for tourism video
-post-production. Built as a UIManager plugin — one floating panel, seven
-tools, designed around a real studio pipeline (writer's scripts in,
-assembled timelines out).
+post-production. Built as a UIManager plugin — one floating panel, thirteen
+tools, designed around a real studio pipeline (shoot notes and scripts in,
+sorted bins, reels, stems and subtitles out).
 
 ## Features
 
@@ -13,12 +14,17 @@ assembled timelines out).
 |---|---|
 | **Auto Lower Thirds** | Reads clips across V1–V4 and stamps a templated Text+ lower third for each on V5, labelled from the clip's location bin |
 | **Bin Finder** | Instant ranked search across every bin (and optionally every file name) in the Media Pool — jump anywhere in two keystrokes. Fuzzy and multi-word queries (`ep3 aud`, `bkgm` → Buckingham Palace), search as you type, Enter to open, and it switches to the Edit page so the jump is actually visible from Colour or Fairlight. Pinnable, with a compact mode that is just a search bar until you type, then expands to show results |
+| **Clip Count** | Counts the clips in every location bin of a destination, with photographer folders rolled up into their location. The report is scrollable and can be copied straight out |
 | **Colour Cross Check** | Tick a set of timelines (filter + "tick all shown" makes it two clicks) and it finds every shot -- same source clip, any in/out points -- that is graded differently between them. Each use is compared on its grade exported as a LUT (every colour change, down to a nudged wheel), the tools in its nodes (windows, NR and other spatial work a LUT can't hold; window positions and tracking are ignored, since a reframe moves them and Resolve doesn't copy tracking) and, optionally, its colour group. The scan opens the Color page (Resolve only exports grades from there) but never moves the playhead, shows a progress bar with Cancel, and puts your page back afterwards. Then step through the mismatches shot by shot: each grade variant gets a full-frame preview (from clips actually visible in the edit, at the same source frame for every variant, scaling with the window), where it's used, when its grade last changed, and **Show in Resolve** to judge it in the real viewer. Resolve doesn't timestamp grades, so Cross Check keeps its own history: it spots changes between its runs and knows when it applied a grade, and badges the LATEST CHANGE. Pick the one you like and it is copied to every other use, with each clip's old grade kept as a local version and every copy re-checked afterwards |
 | **Colour Grading Prep** | Assigns every clip on a timeline to the right client colour group and verifies timeline format/colour settings |
-| **Mid/Short Form Assembly** | Parses a writer's script (.docx), matches its locations against the Media Pool, and assembles a new timeline: approved Clip Asset Package clips (exact trims + grades) grouped per script location, with per-group lower thirds. Two versions: **Lisa** (package + remainder of each location's bins) and **Maggie** (package clips only). Unused package clips land together at the end |
+| **Create Photographer Folders** | Adds a named photographer folder to every location bin of a destination and moves that bin's clips into it, with a preview first |
+| **Export Stems** | Pick a timeline and a folder. Each audio track is soloed in turn and rendered as its own MP3 or WAV, named after the track. Track mutes and render settings are put back afterwards |
+| **Match Grades** | Copies the grades from a main timeline onto the same shots in one or more other timelines, and labels every clip it graded Lime |
 | **Rename Video & Audio Tracks** | Applies the standard track layout (VIDEO A/B, GRAPHICS, CAM AUDIO, MUSIC 1/2, TEMP VO, HUMAN VO, SFX 1/2, MASTER) in one click |
 | **Replace Camera Audio** | Restores embedded camera audio for every clip on V1 to a dedicated mono track, frame-accurate |
+| **Script to Subtitles** | Give it the script (PDF, .docx or .txt) and it times the captions against the VO track already on the timeline, then saves an .srt named after the timeline. Resolve's transcription does the listening and the script supplies the wording, so place names come out the way the writer wrote them; headings and shot notes are left out. Translation scripts with the English source in a column beside the translation are fine too: only the language being voiced is used. So are scripts with two drafts of the translation side by side: the captions come from the draft that was voiced. Queue up to six videos at once: point it at the city's script folder (subfolders are searched) or add the scripts yourself, and each is paired with its timeline by name (timelines listed most recently changed first), with the language (EN, PT and others) read from the name. Captions are two lines at most and one line when it fits. A "Caption lines" choice switches to single-line captions of up to 58 characters. Each caption holds for a second after its last word unless the next one starts sooner. Two-liners are bottom-heavy, unless the top line can end on a comma |
 | **Sort by Shoot Notes** | Parses a shoot-notes .docx (themes → POIs) and reorganises a destination's location bins into Theme/POI folder hierarchies, colour-coding every clip per theme — with a preview mode and a missed-POI checklist |
+| **Writer's Reel Layout** | Builds the writer's reel from a destination's sorted bins: full-length clips grouped by theme and POI in shoot-notes order, a gap between groups, and the timeline named after the city |
 
 The location matching throughout is fuzzy and battle-tested: misspellings
 ("Greenwhich", "Buckingam palace"), spacing drift ("China town" /
@@ -62,6 +68,7 @@ One Click Install Infinite Forms.command
                               Must keep its executable bit to stay
                               double-clickable
 INSTALL.md                    Fresh-machine installation guide
+CHANGELOG.md                  What changed in each build
 scripts/
   install_python_docx.py      Installs python-docx into Resolve's Python,
                               run from inside Resolve
