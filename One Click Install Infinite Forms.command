@@ -29,7 +29,7 @@ MIN_BYTES=50000          # same floor the plugin's own auto-updater uses
 # Blackmagic's own scripting README names Python 3.6 as the floor and sets
 # no ceiling.
 MIN_PYTHON="3.6"
-# Assembly copies the approved package grades across with CopyGrades(),
+# Match Grades and Colour Cross Check copy grades across with CopyGrades(),
 # which arrived in Resolve 18.5. Everything else works below that, so this
 # is a warning rather than a blocker.
 MIN_RESOLVE_FOR_GRADES="18.5"
@@ -141,9 +141,8 @@ if [ -n "$RESOLVE_APP" ]; then
     if [ -n "$RESOLVE_VER" ] \
        && ! version_ge "$RESOLVE_VER" "$MIN_RESOLVE_FOR_GRADES"; then
         warn "Resolve $RESOLVE_VER is older than $MIN_RESOLVE_FOR_GRADES."
-        info "Everything works except copying the approved package grades"
-        info "in Mid/Short Form Assembly (needs CopyGrades). Those clips"
-        info "come through with the raw bin look instead."
+        info "Everything works except Match Grades and Colour Cross Check,"
+        info "which copy grades between clips (needs CopyGrades)."
     fi
 
     # Studio vs free cannot be read reliably from the bundle -- both are
@@ -448,7 +447,7 @@ else
 fi
 
 # --- 6. python-docx --------------------------------------------------------
-# Needed by Mid/Short Form Assembly and Sort by Shoot Notes. Everything
+# Needed by Sort by Shoot Notes and Writer's Reel Layout. Everything
 # else in the panel works without it, so a failure here is a warning.
 step "Installing python-docx"
 DOCX_OK=0
@@ -490,7 +489,8 @@ for py in "${PYTHONS[@]}"; do
 done
 if [ "$DOCX_OK" -eq 0 ]; then
     warn "python-docx is not installed in any Python found here."
-    info "The panel still opens and five of the seven tools work."
+    info "The panel still opens and every tool works except Sort by Shoot"
+    info "Notes and Writer's Reel Layout."
     info "For the other two, run this from inside Resolve once:"
     info "Workspace > Scripts > Utility > install_python_docx"
     info "(it targets whichever Python Resolve actually loaded)"

@@ -47,7 +47,7 @@ else:
     try:
         import docx  # noqa: F401
         print("SUCCESS: python-docx is installed and visible to Resolve.")
-        print("The Mid/Short Form Assembly button is ready to use.")
+        print("Sort by Shoot Notes and Writer's Reel Layout are ready to use.")
     except ImportError:
         # Common cause: the --user site-packages folder isn't on
         # Resolve's import path. Find it and test that theory.

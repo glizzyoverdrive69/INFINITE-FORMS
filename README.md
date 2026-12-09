@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/35964590/README.md)
 # Infinite Forms
 
 **Tools to work smarter, not harder.**

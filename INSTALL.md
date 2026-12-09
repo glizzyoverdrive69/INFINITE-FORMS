@@ -40,11 +40,11 @@ that only cost you individual features, and says which is which:
 | Python 3 (3.6 or newer) | **Stops** — the plugin *is* a Python script, so nothing can run |
 | DaVinci Resolve in `/Applications` | Warns — the files still go to the right place for when you install it |
 | Resolve Studio | Warns — it cannot tell Studio from free by looking at the app bundle. If the splash says Studio, ignore it |
-| Resolve 18.5 or newer | Warns — below that, assembly can't copy the approved package grades (`CopyGrades`), so those clips come through with the raw bin look |
+| Resolve 18.5 or newer | Warns — below that, Match Grades and Colour Cross Check can't copy grades between clips (`CopyGrades`) |
 | `fusionscript.so` in the Resolve bundle | Warns — the plugin has three other ways to connect |
 | `DaVinciResolveScript.py` | Warns — only matters if the direct route also fails |
 | **Each Python can load Resolve's scripting library** | Warns — this is the real test, done by loading the library rather than trusting version numbers. A Homebrew-only Python typically fails it; the python.org one passes |
-| `python-docx` | Warns — the panel opens and five of the seven tools work without it |
+| `python-docx` | Warns — the panel opens and everything works without it except Sort by Shoot Notes and Writer's Reel Layout (Script to Subtitles still takes PDFs) |
 | `pip`, `curl` | Warns — reported so a confusing later failure makes sense |
 
 It cannot check the **per-project assets** (the lower-third template, the
@@ -117,8 +117,8 @@ warn about changing the extension — confirm it.)
 
 ## Step 5 — Install the docx library
 
-The Mid/Short Form Assembly and Sort by Shoot Notes features read `.docx`
-files and need the `python-docx` library installed into the same Python
+Sort by Shoot Notes and Writer's Reel Layout read `.docx` shoot notes
+(and Script to Subtitles can take a `.docx` script). They need the `python-docx` library installed into the same Python
 Resolve uses. The installer script handles the "same Python" part for you:
 
 1. In Resolve, open any project.
@@ -135,10 +135,11 @@ own internal noise — always safe to ignore, here and everywhere.)
 
 **Workspace > Scripts > Utility > infinite_forms_plugin**
 
-The Infinite Forms panel should open: gold wordmark, seven feature buttons
-(Auto Lower Thirds, Bin Finder, Colour Grading Prep, Mid/Short Form
-Assembly, Rename Video & Audio Tracks, Replace Camera Audio, Sort by Shoot
-Notes), a log box reading "Ready.", and a footer showing the build number
+The Infinite Forms panel should open: gold wordmark, thirteen feature buttons
+(Auto Lower Thirds, Bin Finder, Clip Count, Colour Cross Check, Colour
+Grading Prep, Create Photographer Folders, Export Stems, Match Grades,
+Rename Video & Audio Tracks, Replace Camera Audio, Script to Subtitles,
+Sort by Shoot Notes, Writer's Reel Layout), a log box reading "Ready.", and a footer showing the build number
 with a **Check for Update** button.
 
 Quick smoke test that costs nothing: click **Bin Finder** — it should index
@@ -154,8 +155,8 @@ them:
 
 - **`TM_LOWER_LEFT_THIRD_TEMPLATE`** — a Text+ title clip in the Media Pool
   with exactly that name, containing a Text+ node named `Template`. Used by
-  Auto Lower Thirds and the assembly's per-group titles. Without it, those
-  features log that titles were skipped and carry on.
+  Auto Lower Thirds. Without it, the tool logs that titles were skipped
+  and carries on.
 - **Colour groups `CRM - Expedia` and `CRM - Skyscanner`** — with their
   pre/post-clip group grades set up by the colourist. Colour Grading Prep
   creates them empty if missing, but the grades themselves can't be scripted.

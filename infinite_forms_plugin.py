@@ -19,7 +19,7 @@ Requires DaVinci Resolve Studio -- the UIManager used here isn't available
 in the free version.
 """
 
-BUILD_TAG = "2026-10-09.2"
+BUILD_TAG = "2026-12-07.15"
 print(f"[Infinite Forms] script starting -- build {BUILD_TAG}")
 
 # --- Auto-update -------------------------------------------------------
@@ -201,8 +201,8 @@ LT_DRY_RUN = False
 LT_DEBUG_TEXT_TOOLS = False
 
 # ---------------------------------------------------------------------------
-# New-timeline settings -- applied to every timeline the assemble pipeline
-# creates. Format and color fields are confirmed against Resolve's
+# New-timeline settings -- applied to every timeline the toolbox creates
+# (Writer's Reel Layout). Format and color fields are confirmed against Resolve's
 # scripting API; a few obscure Monitor/Output fields aren't reliably
 # documented, so they're left out until verified against a real
 # GetSetting() dump rather than guessed at.
@@ -222,9 +222,6 @@ TIMELINE_SETTINGS = {
     "colorSpaceOutput": "Rec.709-A",
 }
 
-# Gap inside each assembly group, separating the approved Clip Asset
-# Package clips from the leftover bin clips that follow them.
-ASSEMBLY_EXTRAS_GAP_SECONDS = 15
 
 # ---------------------------------------------------------------------------
 # Config -- client colour groups. The .drx files are grades exported from
@@ -285,6 +282,7 @@ QPushButton {
     border: 1px solid #8C7238; border-radius: 6px; padding: 8px 12px;
 }
 QPushButton:hover { border-color: #C4A253; background-color: #223327; }
+QPushButton:disabled { color: #5E6B5F; border-color: #2B3E30; }
 QComboBox, QLineEdit, QTextEdit {
     background-color: #0E1710; color: #E7E3D3;
     border: 1px solid #2B3E30; border-radius: 4px; padding: 4px 6px;
@@ -335,7 +333,7 @@ PANEL = {"collapsed": False, "pinned": False}
 win = None
 items = None
 
-PANEL_FULL_SIZE = [480, 820]
+PANEL_FULL_SIZE = [480, 900]
 PANEL_COLLAPSED_SIZE = [480, 84]
 
 
@@ -384,11 +382,13 @@ def build_main_panel():
                             ui.Button({"ID": "BtnColourCrossCheck", "Text": "Colour Cross Check"}),
                             ui.Button({"ID": "BtnApplyClientColor", "Text": "Colour Grading Prep"}),
                             ui.Button({"ID": "BtnPhotogFolders", "Text": "Create Photographer Folders"}),
+                            ui.Button({"ID": "BtnExportStems", "Text": "Export Stems"}),
                             ui.Button({"ID": "BtnMatchGrades", "Text": "Match Grades"}),
-                            ui.Button({"ID": "BtnAssemble", "Text": "Mid/Short Form Assembly"}),
                             ui.Button({"ID": "BtnRenameTracks", "Text": "Rename Video & Audio Tracks"}),
                             ui.Button({"ID": "BtnAudioSync", "Text": "Replace Camera Audio"}),
+                            ui.Button({"ID": "BtnSubtitles", "Text": "Script to Subtitles"}),
                             ui.Button({"ID": "BtnSortShootNotes", "Text": "Sort by Shoot Notes"}),
+                            ui.Button({"ID": "BtnWritersReel", "Text": "Writer's Reel Layout"}),
                             ui.TextEdit({"ID": "Log", "ReadOnly": True,
                                          "Text": "Ready.\n", "Weight": 1}),
                             # Footer: which build this is, and a manual
@@ -398,10 +398,7 @@ def build_main_panel():
                             ui.HGroup({"Spacing": 6, "Weight": 0}, [
                                 ui.Label({
                                     "ID": "BuildLabel",
-                                    "Text": f'<span style="color:#8A9384;'
-                                            f' font-size:10px;'
-                                            f' letter-spacing:1px;">BUILD'
-                                            f' {BUILD_TAG}</span>',
+                                    "Text": BUILD_LABEL_HTML,
                                     "Weight": 1,
                                 }),
                                 ui.Button({"ID": "BtnCheckUpdate",
@@ -433,23 +430,25 @@ def build_main_panel():
     win.On.AutomationPanel.Close = on_close
     if UPDATE_STATE["available"]:
         try:
-            win.On.BtnUpdate.Clicked = guard(on_apply_update)
+            win.On.BtnUpdate.Clicked = panel_action(on_apply_update, 'Update')
         except Exception:
             pass
     win.On.BtnPin.Clicked = guard(on_toggle_pin)
     win.On.BtnCollapse.Clicked = guard(on_toggle_collapse)
-    win.On.BtnCheckUpdate.Clicked = guard(on_check_for_update)
-    win.On.BtnAudioSync.Clicked = guard(on_audio_sync)
-    win.On.BtnLowerThirds.Clicked = guard(on_lower_thirds)
-    win.On.BtnAssemble.Clicked = guard(on_assemble)
-    win.On.BtnApplyClientColor.Clicked = guard(on_apply_client_color)
-    win.On.BtnMatchGrades.Clicked = guard(on_match_grades)
-    win.On.BtnColourCrossCheck.Clicked = guard(on_colour_cross_check)
-    win.On.BtnPhotogFolders.Clicked = guard(on_create_photographer_folders)
-    win.On.BtnRenameTracks.Clicked = guard(on_rename_tracks)
-    win.On.BtnSortShootNotes.Clicked = guard(on_sort_shoot_notes)
-    win.On.BtnBinFinder.Clicked = guard(on_bin_finder)
-    win.On.BtnClipCount.Clicked = guard(on_clip_count)
+    win.On.BtnCheckUpdate.Clicked = panel_action(on_check_for_update, 'Check for Update')
+    win.On.BtnAudioSync.Clicked = panel_action(on_audio_sync, 'Replace Camera Audio')
+    win.On.BtnLowerThirds.Clicked = panel_action(on_lower_thirds, 'Auto Lower Thirds')
+    win.On.BtnApplyClientColor.Clicked = panel_action(on_apply_client_color, 'Colour Grading Prep')
+    win.On.BtnMatchGrades.Clicked = panel_action(on_match_grades, 'Match Grades')
+    win.On.BtnColourCrossCheck.Clicked = panel_action(on_colour_cross_check, 'Colour Cross Check')
+    win.On.BtnPhotogFolders.Clicked = panel_action(on_create_photographer_folders, 'Create Photographer Folders')
+    win.On.BtnRenameTracks.Clicked = panel_action(on_rename_tracks, 'Rename Video & Audio Tracks')
+    win.On.BtnSortShootNotes.Clicked = panel_action(on_sort_shoot_notes, 'Sort by Shoot Notes')
+    win.On.BtnWritersReel.Clicked = panel_action(on_writers_reel, "Writer's Reel Layout")
+    win.On.BtnExportStems.Clicked = panel_action(on_export_stems, 'Export Stems')
+    win.On.BtnSubtitles.Clicked = panel_action(on_script_to_subtitles, 'Script to Subtitles')
+    win.On.BtnBinFinder.Clicked = panel_action(on_bin_finder, 'Bin Finder')
+    win.On.BtnClipCount.Clicked = panel_action(on_clip_count, 'Clip Count')
 
     apply_panel_style(win)
     _apply_collapse_state()
@@ -548,6 +547,96 @@ def guard(handler):
             log(f"Error in {getattr(handler, '__name__', 'handler')}:\n"
                 f"{traceback.format_exc()}")
     return wrapped
+
+
+PANEL_BUTTON_IDS = (
+    "BtnLowerThirds", "BtnBinFinder", "BtnClipCount", "BtnColourCrossCheck",
+    "BtnApplyClientColor", "BtnPhotogFolders", "BtnExportStems",
+    "BtnMatchGrades", "BtnRenameTracks", "BtnAudioSync", "BtnSubtitles",
+    "BtnSortShootNotes", "BtnWritersReel", "BtnCheckUpdate", "BtnUpdate",
+    "BtnPin", "BtnCollapse")
+BUILD_LABEL_HTML = (f'<span style="color:#8A9384; font-size:10px;'
+                    f' letter-spacing:1px;">BUILD {BUILD_TAG}</span>')
+BUSY_LABEL_HTML = ('<span style="color:#E0A030; font-size:10px;'
+                   ' letter-spacing:1px;">BUSY - WINDOW MAY BE BEHIND RESOLVE'
+                   '</span>')
+
+
+def _panel_busy(busy):
+    """Grey the panel's buttons out while a tool is running or has one of
+    its windows open, and say so in the footer. A click on the panel goes
+    nowhere while that is the case (the open window's loop owns the
+    events), and with live-looking buttons and the window sitting behind
+    Resolve that is indistinguishable from a dead panel."""
+    for wid in PANEL_BUTTON_IDS:
+        try:
+            items[wid].Enabled = not busy
+        except Exception:
+            pass                    # BtnUpdate only exists when there's an update
+    try:
+        items["BuildLabel"].Text = BUSY_LABEL_HTML if busy else BUILD_LABEL_HTML
+    except Exception:
+        pass
+
+
+def panel_action(handler, label):
+    """What a button on the main panel runs: guard(), plus the busy state
+    above, a line in the Console per click (so "I clicked and nothing
+    happened" can be told apart from "the click never arrived"), and a
+    reset of the log hold in case a dialog died before handing it back --
+    a hold left on hides every later message, errors included."""
+    run = guard(handler)
+
+    def wrapped(ev=None):
+        print(f"[Infinite Forms] click: {label}")
+        _panel_busy(True)
+        try:
+            return run(ev)
+        finally:
+            if _LOG_WIDGET_HOLD["depth"]:
+                _LOG_WIDGET_HOLD["depth"] = 0
+            _panel_busy(False)
+            _flush_log_widget()
+            print(f"[Infinite Forms] done: {label}")
+    return wrapped
+
+
+EARLIER_COPY_WINDOWS = (
+    "ReportDlg", "SummaryDlg", "ConfirmDlg", "SubsDlg", "ColourDlg",
+    "MatchGradesDlg", "LimesDlg", "PhotogDlg", "ClipCountDlg", "SortDlg",
+    "StemsDlg", "WRDlg", "XCPickerDlg", "XCProgressDlg", "XCReviewDlg",
+    "XCSelectDlg", "UpdateChoiceDlg")
+
+
+def check_for_earlier_copy():
+    """A copy of this panel that was launched earlier and never finished
+    (typically: one of its windows was left open and has slipped behind
+    Resolve) is still running inside Resolve. Say so, and pull whatever
+    windows it has open to the front so they can be closed. Windows made
+    by a script go when that script ends, so finding the panel here means
+    an earlier run is still alive."""
+    try:
+        if not ui.FindWindow("AutomationPanel"):
+            return
+    except Exception:
+        return
+    raised = []
+    for wid in EARLIER_COPY_WINDOWS:
+        try:
+            other = ui.FindWindow(wid)
+            if other:
+                other.Show()
+                other.Raise()
+                raised.append(wid)
+        except Exception:
+            pass
+    log("Heads up: an earlier copy of Infinite Forms is still running in Resolve.")
+    if raised:
+        log("  It had a window open, which is now at the front: close it, then"
+            " close the other panel.")
+    else:
+        log("  Close the other panel so there is only one.")
+    log("  If the buttons here don't respond, quit and reopen Resolve.")
 
 
 def log_quiet(message):
@@ -751,9 +840,8 @@ def on_audio_sync(ev):
 # ---------------------------------------------------------------------------
 # Writer's Reel location lower thirds -- helpers (ported from
 # create_neighbourhood_lower_thirds.py). walk_media_pool_folder() and
-# media_pool_item_id() are general enough that the assemble pipeline's
-# location-matching step can reuse them too, rather than re-walking the
-# bin tree a second way.
+# media_pool_item_id() are general enough that other tools reuse them
+# rather than re-walking the bin tree a second way.
 # ---------------------------------------------------------------------------
 def media_pool_item_id(media_pool_item):
     """A stable identity for a clip -- separate lookups of "the same"
@@ -798,8 +886,7 @@ def walk_media_pool_folder(folder, path, clip_folder_map, all_clips_by_name,
                             clip_by_id=None):
     """Recursively index the whole Media Pool bin tree once: clip id ->
     full folder path, clip name -> clip (used to find the title
-    template), and optionally clip id -> clip object (used by the
-    assembly's fill-with-unused-bin-clips step)."""
+    template), and optionally clip id -> clip object."""
     folder_name = folder.GetName()
     current_path = path + [folder_name]
 
@@ -967,9 +1054,9 @@ def existing_generated_titles_by_start(target_timeline, title_track):
 def apply_lower_third(media_pool, existing_titles, template_clip, label_text,
                        start_frame, duration, title_track):
     """Create or update ONE lower third at a timeline position -- the
-    atomic operation. Both the standalone button below and the future
-    assemble pipeline call this per clip/group once they've resolved a
-    label and a position, rather than duplicating the Text+ mechanics."""
+    atomic operation. Anything that places a lower third calls this per
+    clip/group once it has resolved a label and a position, rather than
+    duplicating the Text+ mechanics."""
     title_name = LT_GENERATED_TITLE_PREFIX + label_text
     existing_title_item = existing_titles.get(start_frame)
 
@@ -1303,7 +1390,7 @@ def on_lower_thirds(ev):
 
 
 # ---------------------------------------------------------------------------
-# Timeline settings helpers (for the assemble pipeline's new timelines)
+# Timeline settings helpers (for timelines the toolbox creates)
 # ---------------------------------------------------------------------------
 def dump_timeline_settings(target_timeline):
     """Print every setting on a timeline, sorted. Point this at a timeline
@@ -1504,9 +1591,7 @@ def on_apply_client_color(ev):
 
 
 # ---------------------------------------------------------------------------
-# Mid/Short Form Assembly -- script parsing (validated against the real
-# Skyscanner Seoul docx and Expedia Amsterdam docx export; see
-# extract_pois.py for the standalone, testable version of this logic)
+# Script .docx reading -- shared by Script to Subtitles
 # ---------------------------------------------------------------------------
 # Doc-template metadata rows: never locations, never segments, never POIs.
 SCRIPT_METADATA_LABELS = {
@@ -1515,26 +1600,6 @@ SCRIPT_METADATA_LABELS = {
     "video story", "video story headline", "notes", "media note",
     "locations", "midform script and assets",
 }
-
-TIMESTAMP_RE = re.compile(r"^\(?\d{1,2}:\d{2}(:\d{2})?\)?$")
-
-
-def is_metadata_label(name):
-    return _sort_norm(name) in SCRIPT_METADATA_LABELS
-
-
-def _is_junk_poi(name):
-    """Timestamps, metadata labels, and fragments are never POIs."""
-    t = name.strip()
-    return (len(t) < 3 or TIMESTAMP_RE.match(t) is not None
-            or is_metadata_label(t))
-
-
-SEGMENT_RE = re.compile(
-    r"^\s*(?:(?:Segment|Theme)\s*\d+\s*:\s*(?P<name>.+?)|(?P<marker>INTRO|OUTRO))"
-    r"\s*(?:\(\s*\d+\s*words?\s*\))?\s*$",
-    re.IGNORECASE,
-)
 
 
 def _row_metadata_label(row):
@@ -1591,136 +1656,6 @@ def _iter_doc_paragraphs(doc):
     yield from walk(doc)
 
 
-TIME_PREFIX_RE = re.compile(
-    r"^\s*\d{1,2}([:.]\d{2})?\s*(am|pm)\b[\s,\-\u2013]*", re.IGNORECASE
-)
-
-
-def _clean_segment_name(name):
-    """Strip a leading time like '10:30am, ' from a segment name, so the
-    group label and lower third read 'Jordaan and De Negen Straatjes'
-    rather than the schedule entry."""
-    cleaned = TIME_PREFIX_RE.sub("", name).strip()
-    return cleaned or name.strip()
-
-
-def extract_script_structure(docx_path):
-    """Parse a writer's script into ordered segments with bolded POIs and
-    plain narration. Requires python-docx installed into Resolve's Python.
-
-    Header detection is deliberately paranoid, because real scripts vary:
-      - a header as its own paragraph (bold or plain)          -> caught
-      - several header lines soft-broken in one bold paragraph -> caught
-      - a bold header run sharing a paragraph with narration   -> caught
-    """
-    from docx import Document
-
-    doc = Document(docx_path)
-    segments = []
-    current = {"segment": None, "pois": [], "narration": ""}
-
-    def push():
-        if current["segment"] or current["pois"] or current["narration"].strip():
-            current["narration"] = current["narration"].strip()
-            segments.append(dict(current))
-
-    def start_segment_named(raw_name):
-        push()
-        current.clear()
-        current.update({"segment": _clean_segment_name(raw_name),
-                        "pois": [], "narration": ""})
-
-    def start_segment(m):
-        start_segment_named(m.group("name") or m.group("marker").upper())
-
-    def bold_line_is_header(line):
-        """New-template section headers are bare bold location lines
-        ('Fort Lauderdale Beach') with no 'Segment N:' prefix. Short,
-        not metadata, not a timestamp, no trailing colon."""
-        return (2 < len(line) <= 60
-                and len(line.split()) <= 7
-                and not line.endswith(":")
-                and not TIMESTAMP_RE.match(line)
-                and not is_metadata_label(line))
-
-    for para in _iter_doc_paragraphs(doc):
-        text = para.text.strip()
-        if not text:
-            continue
-
-        # Whole paragraph is a single header line (bold or plain)
-        m = SEGMENT_RE.match(text)
-        if m:
-            start_segment(m)
-            continue
-
-        # Pop-up annotation paragraphs: bold runs are annotation content
-        if any(r.bold and r.italic for r in para.runs):
-            continue
-
-        has_plain = any((not r.bold) and r.text.strip() for r in para.runs)
-
-        if not has_plain:
-            # Fully-bold paragraph: may hold several soft-broken header
-            # lines. 'Segment N:'-style lines start segments as always;
-            # bare bold location lines (the Graphics Batch template) now
-            # start segments too, instead of being silently discarded.
-            for line in text.splitlines():
-                line = line.strip()
-                lm = SEGMENT_RE.match(line)
-                if lm:
-                    start_segment(lm)
-                elif line and bold_line_is_header(line):
-                    start_segment_named(line)
-            continue
-
-        # Mixed paragraph: walk runs in order, so a bold header run that
-        # shares a paragraph with narration still splits the segment at
-        # the right point.
-        for run in para.runs:
-            rtext = run.text
-            if not rtext:
-                continue
-            if run.bold and not run.italic:
-                for piece in rtext.split("\n"):
-                    piece = piece.strip()
-                    if not piece:
-                        continue
-                    pm = SEGMENT_RE.match(piece)
-                    if pm:
-                        start_segment(pm)
-                        continue
-                    t = piece.strip("[](),.:;\u2014-").strip()
-                    if t and not _is_junk_poi(t) and \
-                            t.lower() not in (p.lower() for p in current["pois"]):
-                        current["pois"].append(t)
-            else:
-                current["narration"] += rtext
-        current["narration"] += "\n"
-
-    push()
-    return segments
-
-
-def extract_row5_locations(docx_path):
-    """The Graphics Batch template's 'Locations:' row is an explicit,
-    authoritative location list ('Used to batch create Pill Graphics').
-    Returns its entries, or [] when the doc has no such row."""
-    from docx import Document
-
-    doc = Document(docx_path)
-    for table in doc.tables:
-        for row in table.rows:
-            try:
-                label = row.cells[0].text.strip().lower()
-            except Exception:
-                continue
-            if label.startswith("locations"):
-                return [line.strip() for line in row.cells[1].text.splitlines()
-                        if line.strip()]
-    return []
-
-
 # Letters with no Unicode decomposition: NFKD + ascii-ignore would DELETE
 # them ("Hagar Qim" with a Maltese H-bar became "agar qim"). Map first.
 _FOLD_TABLE = str.maketrans({
@@ -1744,178 +1679,9 @@ def _fold_accents(text):
         return text
 
 
-def _norm_name(name):
-    n = _fold_accents(name).strip().lower()
-    if n.endswith("(n)"):
-        n = n[:-3].strip()
-    n = re.sub(r"[\u2019'\-\u2013\u2014]", " ", n)
-    n = re.sub(r"\s+", " ", n)
-    return n.strip()
-
-
-def poi_matches_bin(poi_name, bin_name):
-    """Assembly matching now uses the same tuned, tiered fuzzy matcher
-    as Sort by Shoot Notes -- exact / containment / misspelling-tolerant
-    / distinctive-token -- with accent folding for non-English names."""
-    return _sort_match_tier(poi_name, bin_name) > 0
-
-
 # ---------------------------------------------------------------------------
-# Mid/Short Form Assembly -- matching + build
+# Clip helpers -- shared by Writer's Reel Layout
 # ---------------------------------------------------------------------------
-def clips_matching_location(location_name, clip_folder_map):
-    """All media pool clip ids whose bin path contains a folder matching
-    the location name, at any depth."""
-    matched = set()
-    for clip_id, folder_path in clip_folder_map.items():
-        for folder_name in folder_path:
-            if poi_matches_bin(location_name, folder_name):
-                matched.add(clip_id)
-                break
-    return matched
-
-
-def build_location_groups(structure, clip_folder_map, package_order,
-                          extra_locations=None):
-    """Turn the parsed script into ordered groups:
-
-        (label, [package entries], [extra pool clip ids])
-
-    Clips now COMPETE across locations by match tier instead of
-    first-come-first-served: for every (clip, location) pair the best
-    tier is computed over the clip's folder path (exact 4 > containment
-    3 > fuzzy 2 > shared-token 1), plus narration mentions (exact 2 /
-    fuzzy 1) for named segments. Each clip goes to the location that
-    matches it BEST -- so 'Fort Lauderdale Beach' can never steal a
-    'Dania Beach (N)' clip on a weak shared token when Dania Beach
-    matches it exactly. Ties go to script order.
-
-    extra_locations (e.g. the doc's Row-5 'Locations:' list) are added
-    as additional groups after the script's own, for any entry no
-    script location already covers.
-    """
-    package_ids = [e["cid"] for e in package_order]
-    package_id_set = set(package_ids)
-
-    # Every folder name in the pool, for narration mention-matching
-    all_folder_names = set()
-    for folder_path in clip_folder_map.values():
-        all_folder_names.update(folder_path)
-    GENERIC_FOLDERS = {"master", "video", "footage", "clips", "media"}
-
-    # --- Ordered location list from the script -------------------------
-    locations = []   # dicts: {"label", "narration"}
-    seen_labels = set()
-
-    def add_location(label, narration=""):
-        key = _sort_norm(label)
-        if not key or key in seen_labels:
-            return
-        seen_labels.add(key)
-        locations.append({"label": label, "narration": narration})
-
-    for seg in structure:
-        seg_name = seg["segment"]
-        if seg_name and seg_name not in ("INTRO", "OUTRO") \
-                and not is_metadata_label(seg_name):
-            add_location(seg_name, seg.get("narration", ""))
-        for poi in seg["pois"]:
-            if not _is_junk_poi(poi):
-                add_location(poi)
-
-    for extra in (extra_locations or []):
-        if not _is_junk_poi(extra) and \
-                not any(_sort_match_tier(extra, loc["label"]) >= 2
-                        for loc in locations):
-            add_location(extra)
-
-    if not locations:
-        return [], []
-
-    # --- Narration mention tiers per location --------------------------
-    # folder name -> tier contributed by being mentioned in the location's
-    # narration (exact word-boundary 2, fuzzy sliding-window 1)
-    def narration_mention_tiers(narration):
-        tiers = {}
-        if not narration:
-            return tiers
-        narr = _sort_norm(narration)
-        narr_words = narr.split()
-        for folder_name in all_folder_names:
-            nb = _sort_norm(folder_name)
-            if len(nb) < 4 or nb in GENERIC_FOLDERS:
-                continue
-            if re.search(r"\b" + re.escape(nb) + r"\b", narr):
-                tiers[folder_name] = 2
-                continue
-            k = max(1, len(nb.split()))
-            for i in range(0, max(0, len(narr_words) - k + 1)):
-                window = " ".join(narr_words[i:i + k])
-                if abs(len(window) - len(nb)) <= 3 and \
-                   SequenceMatcher(None, window, nb).ratio() >= 0.86:
-                    tiers[folder_name] = 1
-                    break
-        return tiers
-
-    for loc in locations:
-        loc["mentions"] = narration_mention_tiers(loc.get("narration", ""))
-
-    # --- Best tier for every (clip, location) pair ----------------------
-    def clip_location_tier(folder_path, loc):
-        best = 0
-        for folder in folder_path:
-            t = _sort_match_tier(folder, loc["label"])
-            if t > best:
-                best = t
-            mention = loc["mentions"].get(folder, 0)
-            if mention > best:
-                best = mention
-        return best
-
-    # --- Over-broad guard: a location whose direct claims swallow most
-    # of the package (a city-level bin matching a city-named location)
-    # is dropped entirely, with a log line saying so.
-    dropped = set()
-    if len(locations) > 2:
-        for li, loc in enumerate(locations):
-            in_package = sum(
-                1 for cid in package_ids
-                if clip_location_tier(clip_folder_map.get(cid) or [], loc) > 0)
-            if in_package > max(4, int(len(package_ids) * 0.6)):
-                dropped.add(li)
-                log(f"  (ignored over-broad location '{loc['label']}' --"
-                    f" it matched {in_package} of {len(package_ids)}"
-                    f" package clips)")
-
-    # --- Competition: each clip to its best-matching location ----------
-    assignment = {}   # cid -> (tier, location index)
-    for cid, folder_path in clip_folder_map.items():
-        best_tier, best_li = 0, None
-        for li, loc in enumerate(locations):
-            if li in dropped:
-                continue
-            tier = clip_location_tier(folder_path, loc)
-            if tier > best_tier:
-                best_tier, best_li = tier, li
-        if best_li is not None:
-            assignment[cid] = (best_tier, best_li)
-
-    # --- Groups in script order -----------------------------------------
-    groups = []
-    misses = []
-    for li, loc in enumerate(locations):
-        if li in dropped:
-            continue
-        claimed = {cid for cid, (t, i) in assignment.items() if i == li}
-        entries = [e for e in package_order if e["cid"] in claimed]
-        extras = [cid for cid in clip_folder_map
-                  if cid in claimed and cid not in package_id_set]
-        if entries or extras:
-            groups.append((loc["label"], entries, extras))
-        else:
-            misses.append(loc["label"])
-
-    return groups, misses
 
 
 AUDIO_EXTENSIONS = (".wav", ".mp3", ".aif", ".aiff", ".m4a", ".flac", ".ogg")
@@ -1924,8 +1690,7 @@ GRAPHIC_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".psd",
 
 
 def is_audio_clip(media_pool_item):
-    """Music/VO files living in POI bins must never be pulled into an
-    assembly as extras."""
+    """Music/VO files living in POI bins must never be treated as footage."""
     try:
         clip_type = (media_pool_item.GetClipProperty("Type") or "").lower()
         if "audio" in clip_type and "video" not in clip_type:
@@ -1962,35 +1727,6 @@ def is_excluded_extra(media_pool_item):
     return False
 
 
-def group_neighbourhood(entry_cids, clip_folder_map):
-    """The neighbourhood a group's clips live in: the (N)-marked ancestor
-    folder that most of the group's clips share. Returns the folder name
-    with the (N) suffix stripped, or None when the clips have no (N)
-    ancestor."""
-    counts = {}
-    for cid in entry_cids:
-        for folder in (clip_folder_map.get(cid) or []):
-            stripped = folder.strip()
-            if stripped.lower().endswith("(n)"):
-                name = stripped[:-3].strip()
-                counts[name] = counts.get(name, 0) + 1
-                break
-    if not counts:
-        return None
-    return max(counts, key=counts.get)
-
-
-def lower_third_label(script_label, neighbourhood):
-    """'POI NAME - NEIGHBOURHOOD', except when that would duplicate --
-    if the script label already IS (or contains) the neighbourhood, the
-    label stands alone."""
-    if not neighbourhood:
-        return script_label
-    if _sort_norm(neighbourhood) in _sort_norm(script_label):
-        return script_label
-    return f"{script_label} - {neighbourhood}"
-
-
 def clip_frames(media_pool_item):
     try:
         return int(media_pool_item.GetClipProperty("Frames") or 0)
@@ -2008,434 +1744,6 @@ def unique_timeline_name(project, base_name):
     while f"{base_name} {n}" in existing:
         n += 1
     return f"{base_name} {n}"
-
-
-def run_assembly(project, media_pool, params):
-    # --- Parse -----------------------------------------------------------
-    try:
-        structure = extract_script_structure(params["script_path"])
-        row5_locations = extract_row5_locations(params["script_path"])
-    except ImportError:
-        log("python-docx is not installed in Resolve's Python.")
-        log("In Resolve's Console run:  import sys; print(sys.executable)")
-        log("Then in Terminal:  <that python> -m pip install python-docx")
-        return
-    except Exception:
-        log(f"Could not parse the script:\n{traceback.format_exc()}")
-        return
-
-    n_pois = sum(len(s["pois"]) for s in structure)
-    log(f"Parsed script: {len(structure)} segment(s), {n_pois} bolded POI(s).")
-
-    # --- Index the media pool ---------------------------------------------
-    clip_folder_map = {}
-    all_clips_by_name = {}
-    clip_by_id = {}
-    walk_media_pool_folder(media_pool.GetRootFolder(), [], clip_folder_map,
-                            all_clips_by_name, clip_by_id)
-
-    # --- Collect the Clip Asset Package's clips, in timeline order --------
-    package_tl = find_timeline_by_name(project, params["package_name"])
-    if not package_tl:
-        log(f"Timeline '{params['package_name']}' not found.")
-        return
-
-    # Each PACKAGE TIMELINE ITEM is one assembly clip -- carrying its own
-    # in/out trims, grade, and colour group. The media pool clip is only
-    # used for bin-path location matching and as the append source.
-    package_order = []
-    seen_usage = set()
-    for track_index in range(1, package_tl.GetTrackCount("video") + 1):
-        for item in package_tl.GetItemListInTrack("video", track_index) or []:
-            name = item.GetName() or ""
-            if name.startswith(LT_GENERATED_TITLE_PREFIX):
-                continue
-            try:
-                mpi = item.GetMediaPoolItem()
-            except Exception:
-                mpi = None
-            if not mpi:
-                continue
-            cid = media_pool_item_id(mpi)
-            if not cid:
-                continue
-            try:
-                src_start = int(item.GetSourceStartFrame())
-                # Exclusive end from the item's true duration -- using
-                # GetSourceEndFrame() loses the final frame.
-                src_end = src_start + int(item.GetDuration(False))
-            except Exception:
-                src_start = src_end = 0
-            usage_key = (cid, src_start, src_end)
-            if usage_key in seen_usage:
-                continue  # identical duplicate usage
-            seen_usage.add(usage_key)
-            package_order.append({
-                "cid": cid,
-                "mpi": mpi,
-                "item": item,
-                "start": src_start,
-                "end": src_end,
-            })
-
-    log(f"Clip Asset Package '{params['package_name']}':"
-        f" {len(package_order)} clip(s).")
-    if not package_order:
-        log("Nothing to assemble.")
-        return
-
-    # --- Match into location groups ---------------------------------------
-    if row5_locations:
-        log(f"Script 'Locations:' row: {len(row5_locations)} location(s) --"
-            f" using it as the authoritative list.")
-    groups, misses = build_location_groups(structure, clip_folder_map,
-                                           package_order,
-                                           extra_locations=row5_locations)
-
-    # Row-5 coverage checklist: authoritative locations with no footage
-    if row5_locations:
-        grouped_labels = [g[0] for g in groups]
-        uncovered = [entry for entry in row5_locations
-                     if not any(_sort_match_tier(entry, gl) >= 2
-                                for gl in grouped_labels)]
-        if uncovered:
-            log(f"  Row-5 locations with NO footage found:"
-                f" {', '.join(uncovered)}")
-    if misses:
-        log(f"  Script locations with no matching clips:"
-            f" {', '.join(misses)}")
-    if not groups:
-        log("No package clips matched any script location -- check that bin"
-            " names and script POIs line up.")
-        return
-
-    for label, entries, extras in groups:
-        log(f"  {label}: {len(entries)} package clip(s)"
-            f" + {len(extras)} unused bin clip(s)")
-    unmatched = len(package_order) - sum(len(e) for _, e, _ in groups)
-    if unmatched:
-        log(f"  ({unmatched} package clip(s) matched no script location --"
-            f" they'll be placed together at the end)")
-
-    # --- Create + configure the new timeline ------------------------------
-    tl_name = unique_timeline_name(project, params["new_name"])
-    new_tl = media_pool.CreateEmptyTimeline(tl_name)
-    if not new_tl:
-        log(f"Could not create timeline '{tl_name}'.")
-        return
-    project.SetCurrentTimeline(new_tl)
-    log(f"Created '{tl_name}'. Applying timeline settings...")
-    verify_and_fix_timeline_settings(new_tl, TIMELINE_SETTINGS)
-
-    try:
-        fps = float(new_tl.GetSetting("timelineFrameRate") or 29.97)
-    except Exception:
-        fps = 29.97
-    gap_frames = int(round(params["gap_seconds"] * fps))
-    mode = params.get("mode", "lisa")  # lisa: package + bin extras;
-                                       # maggie: package clips only
-
-    # --- Lower thirds template (optional but expected) ---------------------
-    template_clip = find_template_clip_by_name(all_clips_by_name, LT_TITLE_TEMPLATE_NAME)
-    if template_clip:
-        ensure_video_track(new_tl, LT_TITLE_VIDEO_TRACK)
-    else:
-        log(f"No '{LT_TITLE_TEMPLATE_NAME}' clip in the Media Pool -- groups"
-            f" will be assembled without lower thirds.")
-
-    # --- Append groups with gaps, lower third per group --------------------
-    cursor = int(new_tl.GetStartFrame())
-    existing_titles = {}
-    placed = failed = grade_fails = 0
-    GRADE_COPY_SUSPECT = [0]
-
-    def place_package_entry(entry, record_frame):
-        """Append one Clip Asset Package entry with its exact trims,
-        grade, and colour group. Returns frames placed (0 on failure)."""
-        nonlocal placed, failed, grade_fails
-        mpi = entry["mpi"]
-        frames = entry["end"] - entry["start"]
-        if frames <= 0:
-            # No usable trim info -- fall back to full clip length
-            frames = clip_frames(mpi)
-            entry = dict(entry, start=None, end=None)
-        if frames <= 0:
-            failed += 1
-            log(f"  Skipped (no frame count): {mpi.GetName()}")
-            return 0
-
-        clip_info = {
-            "mediaPoolItem": mpi,
-            "trackIndex": 1,
-            "recordFrame": record_frame,
-        }
-        if entry["start"] is not None:
-            # Carry the package edit's exact in/out points
-            clip_info["startFrame"] = entry["start"]
-            clip_info["endFrame"] = entry["end"]
-
-        appended = media_pool.AppendToTimeline([clip_info]) or []
-        if not appended:
-            failed += 1
-            log(f"  Failed to append: {mpi.GetName()}")
-            return 0
-
-        placed += 1
-        new_item = appended[0]
-
-        # Copy the package item's clip grade + colour group across, so
-        # the assembly matches the approved look -- not the raw bin
-        # version of the clip.
-        try:
-            if not entry["item"].CopyGrades([new_item]):
-                grade_fails += 1
-            else:
-                # CopyGrades can return True yet visibly not copy on some
-                # builds -- compare node counts to catch a silent no-op.
-                try:
-                    src_nodes = entry["item"].GetNodeGraph().GetNumNodes()
-                    dst_nodes = new_item.GetNodeGraph().GetNumNodes()
-                    if src_nodes and dst_nodes and dst_nodes < src_nodes:
-                        GRADE_COPY_SUSPECT[0] += 1
-                except Exception:
-                    pass  # GetNodeGraph needs Resolve 19+ -- fine without
-        except Exception:
-            grade_fails += 1
-        try:
-            group = entry["item"].GetColorGroup()
-            if group:
-                new_item.AssignToColorGroup(group)
-        except Exception:
-            pass
-        return frames
-
-    for label, entries, extras in groups:
-        group_start = cursor
-        group_frames = 0
-
-        for entry in entries:
-            frames = place_package_entry(entry, cursor)
-            if frames:
-                cursor += frames
-                group_frames += frames
-
-        # Unused bin clips for this location, after the approved package
-        # clips -- rough alternates for the editor. A short divider gap
-        # separates the approved material from the leftovers, and each
-        # extra is forced to FULL length (explicit start/end frames), so
-        # any in/out marks left on the pool clips are ignored.
-        if mode != "lisa":
-            extras = []  # Maggie: package clips only, no bin remainder
-
-        if extras and group_frames > 0:
-            divider = int(round(ASSEMBLY_EXTRAS_GAP_SECONDS * fps))
-            cursor += divider
-            group_frames += divider  # keep the lower third spanning the lot
-
-        for cid in extras:
-            mpi = clip_by_id.get(cid)
-            if not mpi:
-                continue
-            if is_excluded_extra(mpi):
-                continue  # no music/VO, stills, graphics, or titles
-            frames = clip_frames(mpi)
-            if frames <= 0:
-                continue
-            appended = media_pool.AppendToTimeline([{
-                "mediaPoolItem": mpi,
-                "trackIndex": 1,
-                "recordFrame": cursor,
-                "startFrame": 0,        # ignore any in/out marks on the
-                "endFrame": frames,     # pool clip -- always full length
-            }]) or []
-            if appended:
-                placed += 1
-                cursor += frames
-                group_frames += frames
-            else:
-                failed += 1
-                log(f"  Failed to append extra: {mpi.GetName()}")
-
-        if group_frames > 0 and template_clip:
-            nei = group_neighbourhood(
-                [e["cid"] for e in entries] + list(extras), clip_folder_map)
-            lt_text = lower_third_label(label, nei)
-            ok = apply_lower_third(media_pool, existing_titles, template_clip,
-                                    lt_text, group_start, group_frames,
-                                    LT_TITLE_VIDEO_TRACK)
-            log(f"  -> lower third: {label}" + ("" if ok else " (failed)"))
-
-        if group_frames > 0:
-            cursor += gap_frames
-
-    # Everything from the Clip Asset Package the script never claimed,
-    # laid together at the very end (both Lisa and Maggie).
-    used_ids = {id(e) for _, es, _ in groups for e in es}
-    leftover = [e for e in package_order if id(e) not in used_ids]
-    if leftover:
-        tail_start = cursor
-        tail_frames = 0
-        for entry in leftover:
-            frames = place_package_entry(entry, cursor)
-            if frames:
-                cursor += frames
-                tail_frames += frames
-        if tail_frames > 0 and template_clip:
-            apply_lower_third(media_pool, existing_titles, template_clip,
-                              "Unused Clip Assets", tail_start, tail_frames,
-                              LT_TITLE_VIDEO_TRACK)
-        log(f"  Unused package clips placed at the end: {len(leftover)}")
-
-    if GRADE_COPY_SUSPECT[0]:
-        log(f"  Warning: {GRADE_COPY_SUSPECT[0]} clip(s) report fewer colour"
-            f" nodes than their package source -- CopyGrades may have"
-            f" silently not copied the Clip-tab grade on this build.")
-    log(f"Assembly done. Placed {placed} clip(s) in {len(groups)} group(s)"
-        f" on '{tl_name}' ({failed} failed).")
-    if grade_fails:
-        log(f"  Note: grade copy failed on {grade_fails} clip(s) -- those"
-            f" carry the bin-version look. (CopyGrades needs Resolve 18.5+.)")
-
-
-# ---------------------------------------------------------------------------
-# Mid/Short Form Assembly -- setup dialog
-# ---------------------------------------------------------------------------
-def assemble_dialog(project):
-    """Blocking setup dialog: script file, asset package timeline, form,
-    new timeline name, gap. Returns a params dict, or None on cancel."""
-    dlg_disp = bmd.UIDispatcher(ui)
-    result = {"params": None}
-
-    timeline_names = []
-    for i in range(1, project.GetTimelineCount() + 1):
-        tl = project.GetTimelineByIndex(i)
-        if tl:
-            timeline_names.append(tl.GetName())
-
-    dlg = dlg_disp.AddWindow(
-        {
-            "ID": "AssembleDlg",
-            "WindowTitle": "Mid/Short Form Assembly",
-            "Geometry": [180, 180, 480, 330],
-            "StyleSheet": PANEL_QSS,
-        },
-        [
-            ui.VGroup(
-                {"Spacing": 8},
-                [
-                    ui.Label({"Text": "Script (.docx)"}),
-                    ui.HGroup({"Spacing": 6, "Weight": 0}, [
-                        ui.LineEdit({"ID": "ScriptPath",
-                                     "PlaceholderText": "Path to the writer's script"}),
-                        ui.Button({"ID": "BtnBrowse", "Text": "Browse", "Weight": 0}),
-                    ]),
-                    ui.Label({"Text": "Asset package timeline"}),
-                    ui.ComboBox({"ID": "PackageCombo"}),
-                    ui.Label({"Text": "Form"}),
-                    ui.ComboBox({"ID": "FormCombo"}),
-                    ui.Label({"Text": "New timeline name"}),
-                    ui.LineEdit({"ID": "NewName",
-                                 "PlaceholderText": "Leave empty for automatic name"}),
-                    ui.Label({"Text": "Version"}),
-                    ui.ComboBox({"ID": "VersionCombo"}),
-                    ui.Label({"Text": "Gap between groups"}),
-                    ui.ComboBox({"ID": "GapCombo"}),
-                    ui.Label({"ID": "DlgWarn", "Text": ""}),
-                    ui.HGroup({"Spacing": 8, "Weight": 0}, [
-                        ui.Button({"ID": "BtnAsmCancel", "Text": "Cancel"}),
-                        ui.Button({"ID": "BtnAsmRun", "Text": "Run assembly"}),
-                    ]),
-                ],
-            )
-        ],
-    )
-
-    ditems = dlg.GetItems()
-    for name in timeline_names:
-        ditems["PackageCombo"].AddItem(name)
-    for form in ("Long Form", "Mid Form", "Short Form"):
-        ditems["FormCombo"].AddItem(form)
-    ditems["FormCombo"].CurrentIndex = 1
-    for gap in ("5 seconds", "15 seconds", "30 seconds"):
-        ditems["GapCombo"].AddItem(gap)
-    ditems["GapCombo"].CurrentIndex = 1
-    ditems["VersionCombo"].AddItem("Lisa -- package + rest of location bins")
-    ditems["VersionCombo"].AddItem("Maggie -- package clips only (faster)")
-
-    def on_browse(_ev):
-        try:
-            path = fusion.RequestFile()
-            if path:
-                ditems["ScriptPath"].Text = str(path)
-        except Exception:
-            ditems["DlgWarn"].Text = "File browser unavailable -- paste the path."
-
-    def on_run(_ev):
-        script_path = (ditems["ScriptPath"].Text or "").strip()
-        if not script_path or not os.path.isfile(script_path):
-            ditems["DlgWarn"].Text = "Script file not found -- check the path."
-            return
-        if not script_path.lower().endswith(".docx"):
-            ditems["DlgWarn"].Text = ("Scripts must be .docx (export from Pages"
-                                       " or Google Docs first).")
-            return
-        package_name = ditems["PackageCombo"].CurrentText
-        if not package_name:
-            ditems["DlgWarn"].Text = "No asset package timeline selected."
-            return
-        form = ditems["FormCombo"].CurrentText
-        new_name = (ditems["NewName"].Text or "").strip()
-        if not new_name:
-            new_name = f"{package_name} - {form} Assembly"
-        gap_seconds = int((ditems["GapCombo"].CurrentText or "15 seconds").split()[0])
-        version_text = ditems["VersionCombo"].CurrentText or ""
-        result["params"] = {
-            "mode": "maggie" if version_text.startswith("Maggie") else "lisa",
-            "script_path": script_path,
-            "package_name": package_name,
-            "form": form,
-            "new_name": new_name,
-            "gap_seconds": gap_seconds,
-        }
-        dlg_disp.ExitLoop()
-
-    def on_cancel(_ev):
-        dlg_disp.ExitLoop()
-
-    dlg.On.BtnBrowse.Clicked = guard(on_browse)
-    dlg.On.BtnAsmRun.Clicked = guard(on_run)
-    dlg.On.BtnAsmCancel.Clicked = on_cancel
-    dlg.On.AssembleDlg.Close = on_cancel
-
-    hold_log_widget()
-    dlg.Show()
-    run_loop_resilient(dlg_disp, "setup dialog")
-    dlg.Hide()
-    release_log_widget()
-    return result["params"]
-
-
-# ---------------------------------------------------------------------------
-# Button 3 -- Mid/Short Form Assembly
-# ---------------------------------------------------------------------------
-def on_assemble(ev):
-    """Full pipeline: parse the script's segments/POIs, match them to
-    media pool bins, filter to the Clip Asset Package's clips, and build
-    a new configured timeline of location groups with gaps and a lower
-    third per group."""
-    project, timeline, media_pool = get_context()
-    if not project:
-        log("No project open.")
-        return
-
-    params = assemble_dialog(project)
-    if not params:
-        log("Assembly cancelled.")
-        return
-
-    log(f"Assembling '{params['new_name']}' ({params['form']}) from"
-        f" '{params['package_name']}'...")
-    run_assembly(project, media_pool, params)
 
 
 # ---------------------------------------------------------------------------
@@ -2861,7 +2169,6 @@ def parse_bex_shoot_notes(docx_path):
                     "permission": _extract_permission_note(lines),
                 })
     return destination, themes
-
 
 
 # Tokens of the CURRENT destination ("Vienna", "Los Angeles") -- set per
@@ -6043,6 +5350,3292 @@ def on_clip_count(ev):
     report_dialog("Clip Count", header, [fmt(r) for r in rows])
 
 
+import time as _time
+
+WR_GAP_OPTIONS = (15, 30, 60)      # seconds between neighbourhoods / themes
+WR_GAP_DEFAULT = 30
+WR_SLATE_SECONDS = 5               # theme slate / "no footage" slate length
+WR_EXTRAS_LABEL = "Not in shoot notes"
+WR_THEME_FOLDER_RE = re.compile(r"^Theme\s+(\d+)\s+-")
+
+
+def _wr_usable(mpi):
+    """Real footage only: no music/VO, stills, graphics or titles -- and no
+    timelines, so an earlier reel sitting in a bin is never laid into a
+    new one."""
+    if is_excluded_extra(mpi):
+        return False
+    try:
+        if "timeline" in (mpi.GetClipProperty("Type") or "").lower():
+            return False
+    except Exception:
+        pass
+    return True
+
+
+def _wr_gather_clips(folder, out=None):
+    """Every usable clip in a POI folder: the folder's own clips first,
+    then each subfolder (photographer folders) in name order. Clips are
+    sorted by name within a folder -- camera file names are sequential, so
+    that is shooting order, and the Media Pool's own order isn't
+    guaranteed."""
+    if out is None:
+        out = []
+    clips = [m for m in (folder.GetClipList() or []) if _wr_usable(m)]
+    out.extend(sorted(clips, key=lambda m: (m.GetName() or "").lower()))
+    for sub in sorted(folder.GetSubFolderList(), key=lambda f: f.GetName().lower()):
+        _wr_gather_clips(sub, out)
+    return out
+
+
+def _wr_theme_head(theme):
+    """'Palma — Golden stone...' -> 'Palma'; SC themes come back whole."""
+    return theme["name"].split("\u2014")[0].strip()
+
+
+def _wr_sorted_name(poi):
+    """The folder name Sort by Shoot Notes gives a POI."""
+    return f"{poi['label']} - {poi['title'].split(' (')[0].strip()}"
+
+
+def _wr_collect(dest_folder, themes):
+    """Find the POI folders under a destination, sorted or not.
+
+    Returns (assigned, loose):
+      assigned -- [(folder, theme, poi)] read straight off an already
+                  sorted layout ('Theme 2 - Food/POI 2.3 - Naschmarkt'):
+                  the structure is authoritative, no matching needed.
+      loose    -- POI folders that still need matching against the notes
+                  (an unsorted destination, or whatever sits in EXTRAS).
+    Unlike the Sort collector, this walks INTO Theme and EXTRAS folders."""
+    by_num = {t["num"]: t for t in themes}
+    assigned, loose = [], []
+
+    def walk(container):
+        for child in container.GetSubFolderList():
+            name = child.GetName().strip()
+            m = WR_THEME_FOLDER_RE.match(name)
+            theme = by_num.get(int(m.group(1))) if m else None
+            if theme is not None:
+                lookup = {}
+                for poi in theme["pois"]:
+                    lookup.setdefault(_wr_sorted_name(poi), poi)
+                for sub in child.GetSubFolderList():
+                    poi = lookup.get(sub.GetName().strip())
+                    if poi is not None:
+                        assigned.append((sub, theme, poi))
+                    else:
+                        classify(sub)
+            else:
+                classify(child)
+
+    def classify(folder):
+        name = folder.GetName().strip()
+        if name == SORT_EXTRAS_NAME or CONTAINER_MARKER_RE.search(name) \
+                or WR_THEME_FOLDER_RE.match(name):
+            walk(folder)
+        elif is_poi_folder(folder) or is_leaf_folder(folder):
+            loose.append(folder)
+        else:
+            walk(folder)
+
+    walk(dest_folder)
+    return assigned, loose
+
+
+def _wr_general_theme(folder_name, themes):
+    """A general-footage bin ('General Gothic Quarter', 'gozo general')
+    belongs to the neighbourhood or theme whose own name it carries.
+    Returns the theme or None."""
+    bare_words = [w for w in _sort_norm(folder_name).split() if w != "general"]
+    bare = " ".join(bare_words)
+    # 'Malta general' is destination-level footage, not a theme's: anything
+    # left after removing the destination's own name is what has to match.
+    if not bare or all(w in SORT_EXTRA_GENERIC or len(w) < 4 for w in bare_words):
+        return None
+    best, best_tier = None, 0
+    for theme in themes:
+        cands = [_wr_theme_head(theme)]
+        if theme.get("_nbh_folder"):
+            cands.append(theme["_nbh_folder"])
+        for cand in cands:
+            tier = _sort_match_tier(bare, cand)
+            if tier > best_tier:
+                best, best_tier = theme, tier
+    return best if best_tier >= 2 else None
+
+
+def plan_writers_reel(themes, loose_folders, nbh_tokens=None, assigned=None):
+    """Pure planning: place every bin against the notes and lay the groups
+    out in notes order. Returns (groups, extras):
+      groups: [{"theme", "label", "general": [folders],
+                "pois": [{"poi", "folders": [...]}]}]
+      extras: [folders]
+    POIs are keyed by identity, never by label: notes can repeat a label
+    ('Contingency POI' twice in one theme, a duplicated 'Item 1.2')."""
+    by_poi, general, extras = {}, {}, []
+    for folder, theme, poi in (assigned or []):
+        by_poi.setdefault(id(poi), []).append((5, folder))   # structure beats matching
+    for folder in loose_folders:
+        tier, theme, poi = _sort_best_match(folder.GetName(), themes,
+                                            nbh_tokens=nbh_tokens)
+        if poi is not None:
+            by_poi.setdefault(id(poi), []).append((tier, folder))
+            continue
+        home = None
+        if "general" in _sort_norm(folder.GetName()).split():
+            home = _wr_general_theme(folder.GetName(), themes)
+        if home is not None:
+            general.setdefault(home["num"], []).append(folder)
+        else:
+            extras.append(folder)
+
+    groups = []
+    for theme in themes:
+        entry = {"theme": theme, "label": theme["name"],
+                 "general": sorted(general.get(theme["num"], []),
+                                   key=lambda f: f.GetName().lower()),
+                 "pois": []}
+        for poi in theme["pois"]:
+            hits = by_poi.get(id(poi), [])
+            folders = [f for _t, f in sorted(hits, key=lambda h: (-h[0], h[1].GetName().lower()))]
+            entry["pois"].append({"poi": poi, "folders": folders})
+        groups.append(entry)
+    return groups, extras
+
+
+def _wr_poi_label(poi, theme):
+    return f"{poi['label']} - {poi['title'][:40]} - {_wr_theme_head(theme)[:30]}"
+
+
+def _wr_fmt_seconds(seconds):
+    seconds = int(round(seconds))
+    h, m, s = seconds // 3600, (seconds % 3600) // 60, seconds % 60
+    return f"{h}:{m:02}:{s:02}" if h else f"{m}:{s:02}"
+
+
+def _wr_timeline_frames(mpi, fps):
+    """How many TIMELINE frames a full clip will occupy. A 59.94 slow-mo
+    clip in a 29.97 timeline takes half its source frame count; a 25p clip
+    takes more. Used for the preview estimate and as a fallback only --
+    when building, positions come from the timeline itself."""
+    frames = clip_frames(mpi)
+    if frames <= 0:
+        return 0
+    try:
+        clip_fps = float(mpi.GetClipProperty("FPS") or 0)
+    except Exception:
+        clip_fps = 0
+    if clip_fps > 0 and abs(clip_fps - fps) > 0.01:
+        return max(1, int(round(frames / clip_fps * fps)))
+    return frames
+
+
+def _wr_folder_contains(parent, target_id):
+    try:
+        if parent.GetUniqueId() == target_id:
+            return True
+    except Exception:
+        return False
+    return any(_wr_folder_contains(sub, target_id) for sub in parent.GetSubFolderList())
+
+
+def build_writers_reel(project, media_pool, groups, extras, params, raw_folder=None):
+    """Create and fill the reel timeline (or, in preview, just measure it).
+    Returns a stats dict for the report."""
+    preview = params["preview"]
+    stats = {"timeline": None, "groups": [], "extras": [], "placed": 0,
+             "failed": 0, "frames": 0, "missing": 0, "fps": 29.97,
+             "mixed_fps": 0, "discontinuities": 0}
+
+    new_tl = template_clip = None
+    cursor = 0
+    existing_titles = {}
+    if not preview:
+        # A timeline is created in whichever bin is selected. Never leave
+        # the reel inside the footage bins it was built from.
+        try:
+            current = media_pool.GetCurrentFolder()
+            if raw_folder is not None and current is not None and \
+                    _wr_folder_contains(raw_folder, current.GetUniqueId()):
+                media_pool.SetCurrentFolder(media_pool.GetRootFolder())
+                log("  (a footage bin was selected -- the reel is created in"
+                    " the Media Pool's top level instead)")
+        except Exception:
+            pass
+        tl_name = unique_timeline_name(project, params["tl_name"])
+        new_tl = media_pool.CreateEmptyTimeline(tl_name)
+        if not new_tl:
+            log(f"Could not create timeline '{tl_name}'.")
+            return None
+        project.SetCurrentTimeline(new_tl)
+        log(f"Created '{tl_name}'. Applying timeline settings...")
+        verify_and_fix_timeline_settings(new_tl, TIMELINE_SETTINGS)
+        try:
+            stats["fps"] = float(new_tl.GetSetting("timelineFrameRate") or 29.97)
+        except Exception:
+            pass
+        all_clips_by_name = {}
+        walk_media_pool_folder(media_pool.GetRootFolder(), [], {}, all_clips_by_name)
+        template_clip = find_template_clip_by_name(all_clips_by_name, LT_TITLE_TEMPLATE_NAME)
+        if template_clip:
+            ensure_video_track(new_tl, LT_TITLE_VIDEO_TRACK)
+        else:
+            log(f"No '{LT_TITLE_TEMPLATE_NAME}' clip in the Media Pool -- the"
+                f" reel will be laid out without slates or lower thirds.")
+        cursor = int(new_tl.GetStartFrame())
+        stats["timeline"] = tl_name
+    fps = stats["fps"]
+    start = cursor
+    gap_frames = int(round(params["gap_seconds"] * fps))
+    slate_frames = int(round(WR_SLATE_SECONDS * fps))
+
+    def title(text, at, frames):
+        """Lower third / slate over [at, at+frames). If Resolve caps a
+        title at the template's own length, further copies are tiled on
+        until the whole span is covered."""
+        if preview or not template_clip or frames <= 0:
+            return
+        covered = 0
+        for _ in range(400):
+            if covered >= frames:
+                break
+            ok = apply_lower_third(media_pool, existing_titles, template_clip,
+                                   text, at + covered, frames - covered,
+                                   LT_TITLE_VIDEO_TRACK)
+            item = existing_titles.get(at + covered)
+            try:
+                got = int(item.GetDuration()) if item is not None else 0
+            except Exception:
+                got = frames - covered
+            if not ok or got <= 0:
+                break
+            covered += got
+
+    def marker(at, colour, name, note=""):
+        if preview or not new_tl:
+            return
+        try:
+            new_tl.AddMarker(at - start, colour, name, note, 1)
+        except Exception:
+            pass
+
+    def append(clips, at):
+        """Lay clips back to back from 'at'. Returns (frames used, clips
+        placed). Positions are never predicted from source frame counts:
+        the first clip is placed at 'at', the rest are appended after it
+        the way Insert Selected Clips to Timeline does, and the real end
+        is read back from the timeline -- so mixed frame rates can't open
+        gaps or cause overlaps."""
+        usable, predicted = [], 0
+        for mpi in clips:
+            frames = clip_frames(mpi)
+            if frames <= 0:
+                stats["failed"] += 1
+                continue
+            tl_frames = _wr_timeline_frames(mpi, fps)
+            if tl_frames != frames:
+                stats["mixed_fps"] += 1
+            usable.append((mpi, frames))
+            predicted += tl_frames
+        if preview or not usable:
+            stats["placed"] += len(usable) if preview else 0
+            return predicted if preview else 0, len(usable) if preview else 0
+
+        first_mpi, first_frames = usable[0]
+        placed_items = media_pool.AppendToTimeline([{
+            "mediaPoolItem": first_mpi, "trackIndex": 1, "recordFrame": at,
+            "startFrame": 0, "endFrame": first_frames}]) or []
+        if not placed_items:
+            stats["failed"] += len(usable)
+            log(f"  Failed to append: {first_mpi.GetName()}"
+                f" (+{len(usable) - 1} after it)")
+            return 0, 0
+        if len(usable) > 1:
+            rest = media_pool.AppendToTimeline([
+                {"mediaPoolItem": mpi, "startFrame": 0, "endFrame": frames}
+                for mpi, frames in usable[1:]]) or []
+            if len(rest) != len(usable) - 1:
+                stats["failed"] += len(usable) - 1 - len(rest)
+                log(f"  {len(usable) - 1 - len(rest)} clip(s) failed to append")
+            placed_items.extend(rest)
+        stats["placed"] += len(placed_items)
+
+        end = at + predicted
+        try:
+            end = max(int(it.GetEnd()) for it in placed_items)
+            # sanity: the batch should butt straight up against the first clip
+            if len(placed_items) > 1 and \
+                    int(placed_items[1].GetStart()) != int(placed_items[0].GetEnd()):
+                stats["discontinuities"] += 1
+        except Exception:
+            pass
+        return max(0, end - at), len(placed_items)
+
+    def lay(folders, label, at, marker_colour, marker_name, marker_note=""):
+        clips = []
+        for folder in folders:
+            clips.extend(_wr_gather_clips(folder))
+        used, n = append(clips, at)
+        if used > 0:
+            title(label, at, used)
+            marker(at, marker_colour, marker_name, marker_note)
+        return used, n
+
+    for gi, group in enumerate(groups):
+        theme = group["theme"]
+        head = _wr_theme_head(theme)
+        gstat = {"label": group["label"], "clips": 0, "frames": 0, "pois": []}
+        marker(cursor, "Blue", head, group["label"])
+        title(head, cursor, slate_frames)
+        cursor += slate_frames
+
+        for folder in group["general"]:
+            used, n = lay([folder], f"General - {head}", cursor, "Cyan", folder.GetName())
+            gstat["pois"].append({"label": f"General ({folder.GetName()})",
+                                  "clips": n, "frames": used, "missing": False})
+            gstat["clips"] += n; gstat["frames"] += used
+            cursor += used
+
+        for entry in group["pois"]:
+            poi = entry["poi"]
+            label = _wr_poi_label(poi, theme)
+            row = f"{poi['label']} - {poi['title'][:40]}"
+            used, n = lay(entry["folders"], label, cursor, "Green", poi["label"],
+                          poi["title"]) if entry["folders"] else (0, 0)
+            if n == 0:
+                # no bin at all, or a matched bin with nothing usable in it
+                why = "NO FOOTAGE" if not entry["folders"] else "NO FOOTAGE (empty bin)"
+                marker(cursor, "Red", f"{why}: {poi['label']}", poi["title"])
+                title(f"{label}  --  {why}", cursor, slate_frames)
+                cursor += slate_frames
+                stats["missing"] += 1
+                gstat["pois"].append({"label": row, "clips": 0, "frames": 0,
+                                      "missing": why})
+                continue
+            cursor += used
+            gstat["pois"].append({"label": row, "clips": n, "frames": used, "missing": False})
+            gstat["clips"] += n; gstat["frames"] += used
+
+        stats["groups"].append(gstat)
+        if gi < len(groups) - 1 or extras:
+            cursor += gap_frames
+
+    if extras:
+        marker(cursor, "Yellow", WR_EXTRAS_LABEL)
+        title(WR_EXTRAS_LABEL, cursor, slate_frames)
+        cursor += slate_frames
+        for folder in extras:
+            used, n = lay([folder], folder.GetName(), cursor, "Yellow", folder.GetName())
+            stats["extras"].append({"label": folder.GetName(), "clips": n, "frames": used})
+            cursor += used
+
+    stats["frames"] = cursor - start
+    return stats
+
+
+def writers_reel_report(stats, params, preview):
+    fps = stats["fps"]
+    total_clips = sum(g["clips"] for g in stats["groups"]) + sum(e["clips"] for e in stats["extras"])
+    header = [
+        (f"PREVIEW -- nothing was built. The reel would be:" if preview
+         else f"Built '{stats['timeline']}'."),
+        f"{len(stats['groups'])} group(s), {total_clips} clip(s),"
+        f" runtime {_wr_fmt_seconds(stats['frames'] / fps)},"
+        f" {stats['missing']} POI(s) with no footage"
+        + (f", {stats['failed']} failed" if stats["failed"] else ""),
+    ]
+    if stats["mixed_fps"]:
+        header.append(f"{stats['mixed_fps']} clip(s) aren't at the timeline's"
+                      f" frame rate -- they play in real time, laid back to back.")
+    if stats["discontinuities"]:
+        header.append(f"Check the timeline: {stats['discontinuities']} group(s)"
+                      f" didn't land back to back.")
+    body = []
+    for g in stats["groups"]:
+        body.append(f"{g['label'][:60]}: {g['clips']} clip(s), {_wr_fmt_seconds(g['frames'] / fps)}")
+        for p in g["pois"]:
+            if p["missing"]:
+                body.append(f"     {p['label']}: {p['missing']}")
+            else:
+                body.append(f"     {p['label']}: {p['clips']} clip(s), {_wr_fmt_seconds(p['frames'] / fps)}")
+        body.append("")
+    if stats["extras"]:
+        body.append(f"{WR_EXTRAS_LABEL}: {sum(e['clips'] for e in stats['extras'])} clip(s)")
+        for e in stats["extras"]:
+            body.append(f"     {e['label']}: {e['clips']} clip(s), {_wr_fmt_seconds(e['frames'] / fps)}")
+    return header, body
+
+
+def writers_reel_dialog(project, media_pool):
+    dlg_disp = bmd.UIDispatcher(ui)
+    result = {"params": None}
+    root = media_pool.GetRootFolder()
+    raw_folder = find_folder_by_name(root, SORT_PARENT_FOLDER)
+    source_parent = raw_folder or root
+    dest_names = [f.GetName() for f in source_parent.GetSubFolderList()
+                  if not f.GetName().lower().startswith("theme")
+                  and f.GetName() != SORT_EXTRAS_NAME]
+    dlg = dlg_disp.AddWindow(
+        {
+            "ID": "WRDlg",
+            "WindowTitle": "Writer's Reel Layout",
+            "Geometry": [200, 180, 500, 380],
+            "StyleSheet": PANEL_QSS,
+        },
+        [
+            ui.VGroup(
+                {"Spacing": 8},
+                [
+                    ui.Label({"Text": "Client"}),
+                    ui.ComboBox({"ID": "WRClientCombo"}),
+                    ui.Label({"Text": "Shoot notes (.docx)"}),
+                    ui.HGroup({"Spacing": 6, "Weight": 0}, [
+                        ui.LineEdit({"ID": "WRNotesPath",
+                                     "PlaceholderText": "Path to the shoot notes"}),
+                        ui.Button({"ID": "BtnWRBrowse", "Text": "Browse", "Weight": 0}),
+                    ]),
+                    ui.Label({"Text": f"Destination folder (inside"
+                                      f" {source_parent.GetName()})"}),
+                    ui.ComboBox({"ID": "WRDestCombo"}),
+                    ui.Label({"Text": "Timeline name (blank = '<destination> -"
+                                      " Writers Reel - <date>')"}),
+                    ui.LineEdit({"ID": "WRName", "PlaceholderText": "auto"}),
+                    ui.Label({"Text": "Gap between neighbourhoods / themes"}),
+                    ui.ComboBox({"ID": "WRGapCombo"}),
+                    ui.CheckBox({"ID": "WRPreview",
+                                 "Text": "Preview only -- report, build nothing",
+                                 "Checked": True}),
+                    ui.Label({"ID": "WRWarn", "Text": ""}),
+                    ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                        ui.Button({"ID": "BtnWRCancel", "Text": "Cancel"}),
+                        ui.Button({"ID": "BtnWRRun", "Text": "Run"}),
+                    ]),
+                ],
+            )
+        ],
+    )
+    ditems = dlg.GetItems()
+    ditems["WRClientCombo"].AddItem("Skyscanner -- lay out by theme")
+    ditems["WRClientCombo"].AddItem("Expedia -- lay out by neighbourhood")
+    for name in dest_names:
+        ditems["WRDestCombo"].AddItem(name)
+    for secs in WR_GAP_OPTIONS:
+        ditems["WRGapCombo"].AddItem(f"{secs} seconds")
+    ditems["WRGapCombo"].CurrentIndex = WR_GAP_OPTIONS.index(WR_GAP_DEFAULT)
+
+    def on_browse(_ev):
+        try:
+            path = fusion.RequestFile()
+            if path:
+                ditems["WRNotesPath"].Text = str(path)
+        except Exception:
+            ditems["WRWarn"].Text = "File browser unavailable -- paste the path."
+
+    def on_run(_ev):
+        notes_path = (ditems["WRNotesPath"].Text or "").strip()
+        if not notes_path or not os.path.isfile(notes_path):
+            ditems["WRWarn"].Text = "Shoot notes file not found -- check the path."
+            return
+        if not notes_path.lower().endswith(".docx"):
+            ditems["WRWarn"].Text = "Shoot notes must be .docx."
+            return
+        dest_name = ditems["WRDestCombo"].CurrentText
+        if not dest_name:
+            ditems["WRWarn"].Text = "No destination folder selected."
+            return
+        client_text = ditems["WRClientCombo"].CurrentText or ""
+        gap_text = ditems["WRGapCombo"].CurrentText or f"{WR_GAP_DEFAULT} seconds"
+        name = (ditems["WRName"].Text or "").strip()
+        result["params"] = {
+            "client": "expedia" if client_text.startswith("Expedia") else "skyscanner",
+            "notes_path": notes_path,
+            "dest_name": dest_name,
+            "tl_name": name or f"{dest_name} - Writers Reel - {_time.strftime('%Y-%m-%d')}",
+            "gap_seconds": int(gap_text.split()[0]),
+            "preview": bool(ditems["WRPreview"].Checked),
+        }
+        dlg_disp.ExitLoop()
+
+    def on_cancel(_ev):
+        dlg_disp.ExitLoop()
+
+    dlg.On.BtnWRBrowse.Clicked = guard(on_browse)
+    dlg.On.BtnWRRun.Clicked = guard(on_run)
+    dlg.On.BtnWRCancel.Clicked = on_cancel
+    dlg.On.WRDlg.Close = on_cancel
+    hold_log_widget()
+    dlg.Show()
+    run_loop_resilient(dlg_disp, "writers reel dialog")
+    dlg.Hide()
+    release_log_widget()
+    return result["params"]
+
+
+def on_writers_reel(ev):
+    project, _, media_pool = get_context()
+    if not project:
+        log("No project open.")
+        return
+    params = writers_reel_dialog(project, media_pool)
+    if not params:
+        log("Writer's Reel Layout cancelled.")
+        return
+
+    client = params["client"]
+    try:
+        if client == "expedia":
+            destination, themes = parse_bex_shoot_notes(params["notes_path"])
+        else:
+            destination, themes = parse_shoot_notes(params["notes_path"])
+    except ImportError:
+        log("python-docx is not installed in Resolve's Python.")
+        return
+    except Exception:
+        log("Could not parse the shoot notes:\n" + traceback.format_exc())
+        return
+    if not themes:
+        log("No theme / neighbourhood rows found -- is this the right"
+            " client's shoot-notes document?")
+        return
+    kind = "neighbourhood(s)" if client == "expedia" else "theme(s)"
+    log(f"Writer's Reel -- notes parsed ({client}): '{destination}',"
+        f" {len(themes)} {kind}, {sum(len(t['pois']) for t in themes)} POI(s).")
+
+    root = media_pool.GetRootFolder()
+    raw_folder = find_folder_by_name(root, SORT_PARENT_FOLDER) or root
+    dest_folder = get_subfolder(raw_folder, params["dest_name"])
+    if not dest_folder:
+        log(f"Destination folder '{params['dest_name']}' not found.")
+        return
+    assigned, loose = _wr_collect(dest_folder, themes)
+    log(f"Found {len(assigned) + len(loose)} POI folder(s) under"
+        f" '{dest_folder.GetName()}'"
+        + (f" ({len(assigned)} already sorted into theme folders)" if assigned else "")
+        + ".")
+    if not assigned and not loose:
+        log("Nothing to lay out -- check the destination folder.")
+        return
+
+    SORT_EXTRA_GENERIC.clear()
+    for source in (destination or "", params["dest_name"]):
+        SORT_EXTRA_GENERIC.update(
+            w for w in _sort_norm(source).split() if len(w) >= 4)
+    nbh_tokens = None
+    if client == "expedia":
+        nbh_tokens = {
+            theme["num"]: {w for w in _sort_norm(_wr_theme_head(theme)).split() if len(w) >= 4}
+            for theme in themes}
+    try:
+        groups, extras = plan_writers_reel(themes, loose, nbh_tokens=nbh_tokens,
+                                           assigned=assigned)
+    finally:
+        SORT_EXTRA_GENERIC.clear()
+    for g in groups:
+        hit = sum(1 for p in g["pois"] if p["folders"])
+        log(f"  {g['label'][:60]}: {hit}/{len(g['pois'])} POI(s) with a bin,"
+            f" {len(g['general'])} general bin(s)")
+    if extras:
+        log(f"  {WR_EXTRAS_LABEL}: " + ", ".join(f.GetName() for f in extras))
+
+    stats = build_writers_reel(project, media_pool, groups, extras, params,
+                               raw_folder=raw_folder)
+    if stats is None:
+        return
+    header, body = writers_reel_report(stats, params, params["preview"])
+    for line in header + body:
+        log("  " + line)
+    report_dialog("Writer's Reel Layout", header, body)
+
+
+STEMS_FORMATS = (("MP3", "mp3"), ("WAV", "wav"))
+STEMS_RENDER_TIMEOUT = 45 * 60     # seconds allowed per track before giving up
+STEMS_POLL_SECONDS = 0.5
+
+
+def _stems_safe_name(name):
+    """A track name that is safe as a file name."""
+    cleaned = re.sub(r'[\\/:*?"<>|]+', "-", (name or "")).strip(" .")
+    return cleaned
+
+
+def plan_stems(tracks, skip_empty=True, prefix=""):
+    """tracks: [(index, name, item_count)]. Returns (jobs, skipped):
+      jobs    -- [(index, track_name, file_stem)], file stems unique
+      skipped -- [(index, track_name)] empty tracks left out
+    Two tracks with the same name (or no name) get their track number
+    added so neither file overwrites the other."""
+    jobs, skipped = [], []
+    wanted = []
+    for index, name, count in tracks:
+        if skip_empty and count == 0:
+            skipped.append((index, name))
+            continue
+        wanted.append((index, name))
+    stems = [_stems_safe_name(name) or f"Audio {index}" for index, name in wanted]
+    lowered = [s.lower() for s in stems]
+    for (index, name), stem in zip(wanted, stems):
+        if lowered.count(stem.lower()) > 1:
+            stem = f"{stem} (A{index})"
+        jobs.append((index, name, f"{prefix}{stem}"))
+    return jobs, skipped
+
+
+def _stems_pick_format(project, ext):
+    """(format, codec) for a file extension, from what THIS Resolve offers.
+    Returns (None, None) when the format isn't available."""
+    try:
+        formats = project.GetRenderFormats() or {}
+    except Exception:
+        formats = {}
+    fmt = next((str(v) for v in formats.values() if str(v).lower() == ext), None)
+    if not fmt:
+        return None, None
+    try:
+        codecs = project.GetRenderCodecs(fmt) or {}
+    except Exception:
+        codecs = {}
+    codec = next((str(v) for v in codecs.values()), None)
+    return (fmt, codec) if codec else (None, None)
+
+
+def run_export_stems(project, timeline, params, sleep=None):
+    """Solo each audio track in turn and render it as its own audio-only
+    file. Track on/off states and the render format are ALWAYS put back,
+    whatever happens. Returns a list of result rows, or None if it could
+    not start."""
+    sleep = sleep or _time.sleep
+    ext = params["ext"]
+    dest = params["dest"]
+    try:
+        n_tracks = int(timeline.GetTrackCount("audio"))
+    except Exception:
+        n_tracks = 0
+    if n_tracks == 0:
+        log("That timeline has no audio tracks.")
+        return None
+
+    tracks, original = [], {}
+    for i in range(1, n_tracks + 1):
+        try:
+            name = timeline.GetTrackName("audio", i) or ""
+        except Exception:
+            name = ""
+        try:
+            count = len(timeline.GetItemListInTrack("audio", i) or [])
+        except Exception:
+            count = 0
+        try:
+            original[i] = bool(timeline.GetIsTrackEnabled("audio", i))
+        except Exception:
+            original[i] = True
+        tracks.append((i, name, count))
+
+    prefix = f"{_stems_safe_name(timeline.GetName())} - " if params.get("prefix") else ""
+    jobs, skipped = plan_stems(tracks, params.get("skip_empty", True), prefix)
+    results = [{"index": i, "name": n, "file": None, "status": "skipped (empty track)"}
+               for i, n in skipped]
+    if not jobs:
+        log("Nothing to export -- every audio track is empty.")
+        return results
+
+    fmt, codec = _stems_pick_format(project, ext)
+    if not fmt:
+        log(f"This Resolve doesn't offer {ext.upper()} as a render format."
+            f" Pick the other format and run it again.")
+        return None
+    try:
+        previous = project.GetCurrentRenderFormatAndCodec() or {}
+    except Exception:
+        previous = {}
+
+    try:
+        os.makedirs(dest, exist_ok=True)
+    except Exception:
+        log(f"Could not create the destination folder: {dest}")
+        return None
+
+    log(f"Export Stems -- '{timeline.GetName()}': {len(jobs)} track(s) to"
+        f" {ext.upper()} in {dest}")
+    log("  Resolve will look busy while each track renders.")
+    try:
+        if not project.SetCurrentRenderFormatAndCodec(fmt, codec):
+            log(f"Resolve refused the {ext.upper()} render format ({fmt}/{codec}).")
+            return None
+
+        for index, name, stem in jobs:
+            row = {"index": index, "name": name, "file": f"{stem}.{ext}", "status": "FAILED"}
+            results.append(row)
+            # --- solo: this track on, every other audio track off ---------
+            for i in range(1, n_tracks + 1):
+                try:
+                    timeline.SetTrackEnable("audio", i, i == index)
+                except Exception:
+                    pass
+            try:
+                soloed = bool(timeline.GetIsTrackEnabled("audio", index)) and not any(
+                    timeline.GetIsTrackEnabled("audio", i)
+                    for i in range(1, n_tracks + 1) if i != index)
+            except Exception:
+                soloed = True
+            if not soloed:
+                row["status"] = "FAILED (could not solo the track)"
+                log(f"  A{index} {name}: could not solo -- skipped")
+                continue
+
+            ok = project.SetRenderSettings({
+                "SelectAllFrames": True,
+                "TargetDir": dest,
+                "CustomName": stem,
+                "ExportVideo": False,
+                "ExportAudio": True,
+            })
+            job_id = project.AddRenderJob() if ok else None
+            if not job_id:
+                row["status"] = "FAILED (Resolve would not queue the render)"
+                log(f"  A{index} {name}: could not queue the render")
+                continue
+
+            project.StartRendering([job_id], False)
+            waited = 0.0
+            while project.IsRenderingInProgress():
+                sleep(STEMS_POLL_SECONDS)
+                waited += STEMS_POLL_SECONDS
+                if waited > STEMS_RENDER_TIMEOUT:
+                    try:
+                        project.StopRendering()
+                    except Exception:
+                        pass
+                    break
+            try:
+                status = project.GetRenderJobStatus(job_id) or {}
+            except Exception:
+                status = {}
+            state = str(status.get("JobStatus", ""))
+            if state == "Complete":
+                row["status"] = "ok"
+                path = os.path.join(dest, row["file"])
+                try:
+                    if os.path.isfile(path):
+                        row["size"] = os.path.getsize(path)
+                except Exception:
+                    pass
+            elif waited > STEMS_RENDER_TIMEOUT:
+                row["status"] = "FAILED (timed out)"
+            else:
+                err = str(status.get("Error", "")).strip()
+                row["status"] = f"FAILED ({state or 'no status'}{': ' + err if err else ''})"
+            try:
+                project.DeleteRenderJob(job_id)
+            except Exception:
+                pass
+            log(f"  A{index} {name or '(unnamed)'} -> {row['file']}: {row['status']}")
+    finally:
+        # --- always put the timeline and render settings back ---------------
+        for i, state in original.items():
+            try:
+                timeline.SetTrackEnable("audio", i, state)
+            except Exception:
+                pass
+        try:
+            if previous.get("format") and previous.get("codec"):
+                project.SetCurrentRenderFormatAndCodec(previous["format"], previous["codec"])
+            project.SetRenderSettings({"ExportVideo": True, "ExportAudio": True})
+        except Exception:
+            pass
+    results.sort(key=lambda r: r["index"])
+    return results
+
+
+def export_stems_dialog(project):
+    dlg_disp = bmd.UIDispatcher(ui)
+    result = {"params": None}
+    names = []
+    for i in range(1, int(project.GetTimelineCount()) + 1):
+        tl = project.GetTimelineByIndex(i)
+        if tl:
+            names.append(tl.GetName())
+    if not names:
+        log("No timelines in this project.")
+        return None
+    current = project.GetCurrentTimeline()
+    current_name = current.GetName() if current else names[0]
+
+    dlg = dlg_disp.AddWindow(
+        {
+            "ID": "StemsDlg",
+            "WindowTitle": "Export Stems",
+            "Geometry": [220, 200, 500, 330],
+            "StyleSheet": PANEL_QSS,
+        },
+        [
+            ui.VGroup(
+                {"Spacing": 8},
+                [
+                    ui.Label({"Text": "Timeline"}),
+                    ui.ComboBox({"ID": "StemsTimeline"}),
+                    ui.Label({"Text": "Destination folder"}),
+                    ui.HGroup({"Spacing": 6, "Weight": 0}, [
+                        ui.LineEdit({"ID": "StemsDest",
+                                     "PlaceholderText": "Folder for the exported files"}),
+                        ui.Button({"ID": "BtnStemsBrowse", "Text": "Browse", "Weight": 0}),
+                    ]),
+                    ui.Label({"Text": "Format"}),
+                    ui.ComboBox({"ID": "StemsFormat"}),
+                    ui.CheckBox({"ID": "StemsSkipEmpty",
+                                 "Text": "Skip tracks with nothing on them",
+                                 "Checked": True}),
+                    ui.CheckBox({"ID": "StemsPrefix",
+                                 "Text": "Put the timeline name in front of each"
+                                         " file name",
+                                 "Checked": False}),
+                    ui.Label({"ID": "StemsWarn", "Text": "", "WordWrap": True}),
+                    ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                        ui.Button({"ID": "BtnStemsCancel", "Text": "Cancel"}),
+                        ui.Button({"ID": "BtnStemsRun", "Text": "Export"}),
+                    ]),
+                ],
+            )
+        ],
+    )
+    ditems = dlg.GetItems()
+    for name in names:
+        ditems["StemsTimeline"].AddItem(name)
+    if current_name in names:
+        ditems["StemsTimeline"].CurrentIndex = names.index(current_name)
+    for label, _ext in STEMS_FORMATS:
+        ditems["StemsFormat"].AddItem(label)
+
+    def on_browse(_ev):
+        try:
+            path = fusion.RequestDir()
+            if path:
+                ditems["StemsDest"].Text = str(path)
+        except Exception:
+            ditems["StemsWarn"].Text = "Folder browser unavailable -- paste the path."
+
+    def on_run(_ev):
+        dest = os.path.expanduser((ditems["StemsDest"].Text or "").strip())
+        if not dest:
+            ditems["StemsWarn"].Text = "Choose a destination folder."
+            return
+        if os.path.exists(dest) and not os.path.isdir(dest):
+            ditems["StemsWarn"].Text = "That path is a file, not a folder."
+            return
+        label = ditems["StemsFormat"].CurrentText or STEMS_FORMATS[0][0]
+        result["params"] = {
+            "timeline": ditems["StemsTimeline"].CurrentText,
+            "dest": dest,
+            "ext": dict(STEMS_FORMATS).get(label, "mp3"),
+            "skip_empty": bool(ditems["StemsSkipEmpty"].Checked),
+            "prefix": bool(ditems["StemsPrefix"].Checked),
+        }
+        dlg_disp.ExitLoop()
+
+    def on_cancel(_ev):
+        dlg_disp.ExitLoop()
+
+    dlg.On.BtnStemsBrowse.Clicked = guard(on_browse)
+    dlg.On.BtnStemsRun.Clicked = guard(on_run)
+    dlg.On.BtnStemsCancel.Clicked = on_cancel
+    dlg.On.StemsDlg.Close = on_cancel
+    hold_log_widget()
+    dlg.Show()
+    run_loop_resilient(dlg_disp, "export stems dialog")
+    dlg.Hide()
+    release_log_widget()
+    return result["params"]
+
+
+def on_export_stems(ev):
+    project, _, media_pool = get_context()
+    if not project:
+        log("No project open.")
+        return
+    params = export_stems_dialog(project)
+    if not params:
+        log("Export Stems cancelled.")
+        return
+    timeline = None
+    for i in range(1, int(project.GetTimelineCount()) + 1):
+        tl = project.GetTimelineByIndex(i)
+        if tl and tl.GetName() == params["timeline"]:
+            timeline = tl
+            break
+    if not timeline:
+        log(f"Timeline '{params['timeline']}' not found.")
+        return
+    previous_tl = project.GetCurrentTimeline()
+    project.SetCurrentTimeline(timeline)      # renders always use the current timeline
+    try:
+        results = run_export_stems(project, timeline, params)
+    finally:
+        if previous_tl:
+            try:
+                project.SetCurrentTimeline(previous_tl)
+            except Exception:
+                pass
+    if results is None:
+        return
+
+    done = [r for r in results if r["status"] == "ok"]
+    failed = [r for r in results if r["status"].startswith("FAILED")]
+    header = [
+        f"Timeline: {params['timeline']}",
+        f"{len(done)} track(s) exported to {params['ext'].upper()}"
+        + (f", {len(failed)} FAILED" if failed else "")
+        + f"  ->  {params['dest']}",
+        "Track mutes and the render format were put back as they were.",
+    ]
+    body = []
+    for r in results:
+        size = f"  ({r['size'] / 1048576:.1f} MB)" if r.get("size") else ""
+        target = f" -> {r['file']}" if r["file"] else ""
+        body.append(f"A{r['index']:<3} {(r['name'] or '(unnamed)')[:28]:28}{target}  {r['status']}{size}")
+    report_dialog("Export Stems", header, body)
+
+
+SUBS_LINE_OPTIONS = (32, 37, 42)   # max characters per line
+SUBS_LINE_DEFAULT = 42
+SUBS_SINGLE_CHARS = 58             # the most a caption that sits on one line may run to
+SUBS_SHAPES = ("Two lines",
+               f"One line, up to {SUBS_SINGLE_CHARS} characters",
+               f"One line up to {SUBS_SINGLE_CHARS}, two lines when longer")
+SUBS_LANGUAGES = (("Auto detect", "AUTO_CAPTION_AUTO"), ("English", "AUTO_CAPTION_ENGLISH"),
+                  ("Portuguese", "AUTO_CAPTION_PORTUGUESE"), ("Spanish", "AUTO_CAPTION_SPANISH"),
+                  ("French", "AUTO_CAPTION_FRENCH"), ("German", "AUTO_CAPTION_GERMAN"),
+                  ("Italian", "AUTO_CAPTION_ITALIAN"), ("Dutch", "AUTO_CAPTION_DUTCH"))
+SUBS_LISTEN_CHARS = 20             # Resolve's own captions are kept short: finer timing
+SUBS_PAUSE_SECONDS = 0.6           # a gap in the VO this long always ends a caption
+SUBS_MIN_SECONDS = 1.0             # shortest time a caption stays up
+SUBS_HOLD_SECONDS = 1.0            # a caption stays up this long after its last word, unless the next one starts first
+SUBS_GAP_FRAMES = 0                # back-to-back captions touch, like Resolve's own
+SUBS_TRANSCRIBE_TIMEOUT = 20 * 60  # the most a transcription that IS producing captions may take
+SUBS_GRACE_QUICK = 15              # seconds to wait for captions after Resolve worked a while and returned
+SUBS_GRACE_SLOW = 45               # ... or after it returned at once
+# What the caption builder weighs when choosing where one caption ends.
+SUBS_COST = {"caption": 4.0, "mid_phrase": 8.0, "weak_end": 8.0, "name_split": 8.0,
+             "before_joiner": 3.0, "stub": 6.0, "stub_size": 0.6,
+             "flash": 16.0, "flash_seconds": 1.5, "fragment": 5.0}
+# Words a caption can comfortably start with when it has to be cut mid-sentence.
+SUBS_JOINERS = {"and", "but", "or", "where", "which", "while", "when", "with", "from", "as",
+                "then", "so", "because", "that", "who", "before", "after",
+                "e", "mas", "ou", "onde", "que", "com", "quando", "para", "enquanto",
+                "y", "pero", "donde", "cuando", "et", "mais", "où", "und", "oder", "wo"}
+SUBS_ABBREVIATIONS = {"st", "mt", "dr", "mr", "mrs", "ms", "vs", "etc", "no", "approx",
+                      "ave", "blvd", "jr", "sr", "us", "uk"}
+SUBS_WEAK_WORDS = {
+    "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "with", "from", "and",
+    "or", "but", "as", "is", "its", "it's", "your", "our", "their", "this", "that", "into",
+    "o", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "e", "em", "no", "na",
+    "nos", "nas", "ao", "aos", "que", "para", "por", "com", "sem", "ou", "mas", "se", "ate",
+    "pelo", "pela", "pelos", "pelas", "num", "numa", "mais", "seu", "sua", "seus", "suas",
+    "sao", "como", "entre", "sobre", "este", "esta", "esse", "essa",
+    "el", "la", "los", "las", "un", "una", "y", "en", "del", "le", "les", "des", "et",
+}
+
+
+# ---------------------------------------------------------------- script text
+def _subs_utf8(raw):
+    """Text from a helper program's output, whatever Python's locale is."""
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", errors="replace")
+    return raw or ""
+
+
+def _subs_pdf_text(path):
+    """Text of a PDF. Uses pypdf when Resolve's Python has it; otherwise
+    macOS's own PDF reader, so nothing has to be installed."""
+    for mod_name in ("pypdf", "PyPDF2"):
+        try:
+            mod = __import__(mod_name)
+            reader = mod.PdfReader(path)
+            return "\n".join((page.extract_text() or "") for page in reader.pages)
+        except ImportError:
+            continue
+    jxa = ("ObjC.import('Quartz');function run(a){var d=$.PDFDocument.alloc"
+           ".initWithURL($.NSURL.fileURLWithPath(a[0]));"
+           "if(d.isNil()){return '';}return ObjC.unwrap(d.string);}")
+    # Bytes in, decoded here: inside Resolve Python has no locale and would
+    # read the reply as ASCII, which stops at the first curly quote.
+    done = subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", jxa, path],
+                          capture_output=True, timeout=120)
+    if done.returncode != 0:
+        raise RuntimeError("Could not read the PDF: " + _subs_utf8(done.stderr).strip()[:200])
+    return _subs_utf8(done.stdout)
+
+
+def _subs_clean_lines(text):
+    """Raw text -> tidy lines. Some PDF readers hand a Google Docs export
+    back one word per line; that is put back together sentence by sentence
+    so 'a whole line nobody said' still means something."""
+    text = text.replace("\r", "\n").replace("\f", "\n")
+    for junk in ("\u00ad", "\u200b", "\u200c", "\u200d", "\ufeff"):
+        text = text.replace(junk, "")
+    text = re.sub(r"(\w)-[ \t]*\n[ \t]*(\w)", r"\1-\2", text)     # "laid-" / "back" split over a line
+    text = re.sub(r"(?<=\w)\.\.(?![.\w])", ".", text)                 # a typed "stop.." is "stop."
+    # An em dash is shown as a comma: "a colorful—and slightly gross—mosaic"
+    # becomes "a colorful, and slightly gross, mosaic".
+    # Whatever dash the document or the PDF reader used: em dash, bar,
+    # two-em dash, a typed "--", or an en dash standing in for one. Plain
+    # hyphens stay ("well-known"), and so does an en dash in "8–10".
+    dashes = "".join(ch for ch in map(chr, range(0x2012, 0xFF0E))
+                     if unicodedata.category(ch) == "Pd" and ch != "\u2013")
+    text = re.sub(r"[ \t]*(?:[" + dashes + r"]+|(?<![-\w])--+(?![-\w])|(?<=\w)--+(?=\w))[ \t]*", ", ", text)
+    text = re.sub(r"(?<![\d\s])[ \t]*\u2013[ \t]*(?!\d)|[ \t]+\u2013[ \t]+", ", ", text)
+    text = re.sub(r"[ \t]+,", ",", text)
+    text = re.sub(r",(?:[ \t]*,)+", ",", text)
+    text = re.sub(r",[ \t]*([.!?;:])", r"\1", text)
+    text = re.sub(r"([.!?;:])[ \t]*,[ \t]*", r"\1 ", text)
+    text = re.sub(r"([(\[“])[ \t]*,[ \t]*", r"\1", text)
+    text = re.sub(r"(?<!\S)#[^\W\d_]\w*,?(?!\S)", " ", text)      # hashtags are never VO
+    lines = []
+    for l in (re.sub(r"\s+", " ", l).strip() for l in text.split("\n")):
+        if l.startswith(","):              # the dash opened this line: its comma belongs above
+            l = l.lstrip(", ")
+            if lines and lines[-1][-1:].isalnum():
+                lines[-1] += ","
+        if l:
+            lines.append(l)
+    if len(lines) >= 30 and sum(1 for l in lines if " " not in l) >= 0.7 * len(lines):
+        joined = re.sub(r"(\w)- (\w)", r"\1-\2", " ".join(lines))
+        return [l.strip() for l in re.split(r"(?<=[.!?…])[\"'”’)]*\s+(?=[\"'“‘(]*[A-Z\u00c0-\u00de0-9])", joined) if l.strip()]
+    return [l for l in lines if not re.fullmatch(r"(page\s*)?\d{1,3}(\s*(/|of)\s*\d{1,3})?", l, re.I)]
+
+
+def read_script_text(path):
+    """The script's text, one entry per line, from a .pdf, .docx or .txt."""
+    ext = os.path.splitext(path)[1].lower()
+    if ext == ".pdf":
+        text = _subs_pdf_text(path)
+    elif ext == ".docx":
+        from docx import Document
+        text = "\n".join(p.text for p in _iter_doc_paragraphs(Document(path)))
+    else:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    return _subs_clean_lines(text)
+
+
+def _subs_spoken_lines(lines, heard_words):
+    """(lines worth aligning, text set aside, how many lines were only
+    partly kept). A script can carry a second
+    language beside the one being voiced (an English source column next to
+    the pt-BR translation), plus notes to the editor, and a PDF reader may
+    hand the two columns back one after the other or read straight across
+    both. Either way the test is the same: a word counts as voiced when it
+    was heard right next to one of its neighbours on the line. A stretch
+    of words that fail that test, with three or more ordinary words in it
+    that were never heard anywhere in the VO, is the other language (or a
+    note) and is taken out; whatever is left of the line goes on to be
+    timed. Names don't count against a stretch, since 'Pike Place Market'
+    is in both languages and transcribers mangle names."""
+    vocab = {h["norm"] for h in heard_words}
+    said = {(heard_words[n]["norm"], heard_words[n + 1]["norm"]) for n in range(len(heard_words) - 1)}
+    kept, aside, parted = [], [], 0
+    for line in lines:
+        toks = line.split()
+        norms = [_subs_norm(t) for t in toks]
+        real = [i for i, n in enumerate(norms) if n]            # skip arrows, dashes, bullets
+        ok = [False] * len(toks)
+        for a, b in zip(real, real[1:]):
+            if (norms[a], norms[b]) in said:
+                ok[a] = ok[b] = True
+        plain = [bool(n) and t.lstrip("\"'“‘([¿¡")[:1].islower() for t, n in zip(toks, norms)]
+        # Stretches with no voiced ordinary word in them. Names don't break a
+        # stretch ("From Pike Place Market and the Space Needle to ..." is one
+        # stretch, not three), because a name is "heard" in either language.
+        # A stretch is foreign when it holds 3+ ordinary words that turn up
+        # nowhere in the VO at all.
+        voiced = [ok[k] and plain[k] for k in range(len(toks))]
+        cuts, i = [], 0
+        while i < len(toks):
+            if voiced[i]:
+                i += 1
+                continue
+            j = i
+            while j < len(toks) and not voiced[j]:
+                j += 1
+            a, b = i, j
+            # names at either end that were heard right against the voiced
+            # words beside them belong to those words, not to the stretch
+            while b > a and b < len(toks) and ok[b - 1] and (norms[b - 1], norms[b]) in said:
+                b -= 1
+            while a < b and a > 0 and ok[a] and (norms[a - 1], norms[a]) in said:
+                a += 1
+            if sum(1 for k in range(a, b) if plain[k] and len(norms[k]) >= 2 and norms[k] not in vocab) >= 3:
+                cuts.append([a, b])
+            i = j
+        if not cuts:
+            kept.append(line)
+            continue
+        gone = set(k for a, b in cuts for k in range(a, b))
+        rest = [k for k in range(len(toks)) if k not in gone]
+        if any(ok[k] and plain[k] for k in rest):
+            kept.append(" ".join(toks[k] for k in rest))
+            aside.append(" ".join(toks[k] for k in sorted(gone)))
+            parted += 1
+        else:
+            aside.append(line)
+    return kept, [a for a in aside if a], parted
+
+
+def _subs_norm(word):
+    return re.sub(r"[^a-z0-9]", "", _fold_accents(word).lower())
+
+
+def _subs_script_words(lines):
+    """[{text, norm, line, sent, clause}] -- punctuation stays on the words."""
+    words = []
+    for li, line in enumerate(lines):
+        for tok in line.split(" "):
+            norm = _subs_norm(tok)
+            if not norm:
+                # a bare dash or bullet: keep a dash on the previous word, drop the rest
+                if words and words[-1]["line"] == li and re.fullmatch(r"[–—-]+", tok):
+                    words[-1]["text"] += " " + tok
+                    words[-1]["clause"] = True
+                continue
+            bare = tok.rstrip("\"'”’)]")
+            words.append({"text": tok, "norm": norm, "line": li,
+                          "sent": bare.endswith((".", "!", "?", "…")),
+                          "clause": bare.endswith((",", ";", ":", "—", "–"))})
+    # "St. Stephen's", "U.S. dollars", "approx. 3 km" are not sentence ends
+    for n, w in enumerate(words[:-1]):
+        if w["sent"] and w["text"].rstrip("\"'”’)]").endswith("."):
+            nxt = words[n + 1]["text"].lstrip("\"'“‘([")
+            follows = words[n + 1]["line"] == w["line"]      # the next line may be a note, not the next word
+            if w["norm"] in SUBS_ABBREVIATIONS or len(w["norm"]) == 1 or (follows and nxt[:1].islower()):
+                w["sent"] = False
+    return words
+
+
+# ------------------------------------------------------------------ alignment
+SUBS_PATH_CELLS = 12000000        # script words x heard words the version pass will take on (a few seconds)
+# match: the script word was heard. swap: said, but heard as something else.
+# unsaid: a heard word with no script word. skip: a word or two of script
+# the VO didn't say (opening it, then per word). jump: leaving a column for
+# another part of the script (one price, however far). A swap costs a
+# little more than an unsaid word, so a name the transcriber mangled next to
+# a jump is left as unsaid instead of being pinned on whatever script word
+# happens to sit there.
+SUBS_PATH_SCORES = {"match": 2.0, "swap": -1.2, "unsaid": -1.0,
+                    "skip": -1.0, "skip_word": -0.4, "jump": -4.0, "jump_word": -0.002}
+
+
+def _subs_best_path(a, b):
+    """One reading of the script against the speech, start to finish: for
+    each script word, the heard word the VO lines it up with (said, or said
+    and misheard), or -1 when the reading goes over it. A long jump costs the
+    same however far it goes, and more than a short skip, so the reading
+    stays inside one column for as long as that column is what was said
+    and crosses a whole column in one go, rather than hopping between two
+    near-identical drafts phrase by phrase. (Alignment with two kinds of
+    gap: script words down, heard words across.)"""
+    n, m = len(a), len(b)
+    k = SUBS_PATH_SCORES
+    match, swap, unsaid = k["match"], k["swap"], k["unsaid"]
+    skip, skip_word, jump, jump_word = k["skip"] + k["skip_word"], k["skip_word"], k["jump"], k["jump_word"]
+    low = -1e12
+    # best score ending with: both words used (M), a short skip (S), a long
+    # jump (L), a heard word left over (Y); and which of those it came from
+    pm = [low] * (m + 1)
+    ps = [low] * (m + 1)
+    pl = [low] * (m + 1)
+    py = [unsaid * j for j in range(m + 1)]
+    pl[0], py[0] = 0.0, low
+    trail = []
+    for i in range(1, n + 1):
+        word = a[i - 1]
+        cm = [low] * (m + 1)
+        cs = [low] * (m + 1)
+        cl = [low] * (m + 1)
+        cy = [low] * (m + 1)
+        bm = bytearray(m + 1)
+        bs = bytearray(m + 1)
+        bl = bytearray(m + 1)
+        by = bytearray(m + 1)
+        cl[0] = 0.0                       # starting anywhere in the script is free
+        bl[0] = 2
+        prev = b[0] if m else None
+        for j in range(1, m + 1):
+            # the best way to have got to (i-1, j-1), (i-1, j) and (i, j-1)
+            d0, d1, d2, d3 = pm[j - 1], ps[j - 1], pl[j - 1], py[j - 1]
+            best, came = d0, 0
+            if d1 > best:
+                best, came = d1, 1
+            if d2 > best:
+                best, came = d2, 2
+            if d3 > best:
+                best, came = d3, 3
+            cm[j] = best + (match if word == b[j - 1] else swap)
+            bm[j] = came
+            u0, u1, u2, u3 = pm[j], ps[j], pl[j], py[j]
+            # short skip: opened from a used word or a leftover heard word
+            best, came = u0 + skip, 0
+            if u1 + skip_word > best:
+                best, came = u1 + skip_word, 1
+            if u3 + skip > best:
+                best, came = u3 + skip, 3
+            cs[j], bs[j] = best, came
+            # long jump
+            best, came = u0 + jump, 0
+            if u2 + jump_word > best:
+                best, came = u2 + jump_word, 2
+            if u3 + jump > best:
+                best, came = u3 + jump, 3
+            cl[j], bl[j] = best, came
+            # heard word with no script word
+            l0, l1, l2, l3 = cm[j - 1], cs[j - 1], cl[j - 1], cy[j - 1]
+            best, came = l0, 0
+            if l1 > best:
+                best, came = l1, 1
+            if l2 > best:
+                best, came = l2, 2
+            if l3 > best:
+                best, came = l3, 3
+            cy[j], by[j] = best + unsaid, came
+        pm, ps, pl, py = cm, cs, cl, cy
+        trail.append((bm, bs, bl, by))
+    used = [-1] * n
+    state = max(((pm[m], 0), (ps[m], 1), (pl[m], 2), (py[m], 3)))[1]
+    i, j = n, m
+    while i > 0:
+        came = trail[i - 1][state][j]
+        if state == 0:
+            used[i - 1] = j - 1
+            i, j = i - 1, j - 1
+        elif state == 3:
+            if j == 0:
+                break
+            j -= 1
+        else:
+            i -= 1
+        state = came
+    return used
+
+
+def _subs_drop_furniture(lines, heard_words):
+    """(lines, lines taken out). A line that turns up three times or more,
+    word for word, and that nobody said, is page furniture: the column
+    headers a table repeats on every page, a running title, "VO:". It can
+    land in the middle of a sentence when a table cell runs over a page."""
+    said = {(heard_words[n]["norm"], heard_words[n + 1]["norm"]) for n in range(len(heard_words) - 1)}
+    vocab = {h["norm"] for h in heard_words}
+    seen = {}
+    for line in lines:
+        seen[line] = seen.get(line, 0) + 1
+    kept, aside = [], []
+    for line in lines:
+        norms = [n for n in (_subs_norm(t) for t in line.split()) if n]
+        heard = any(pair in said for pair in zip(norms, norms[1:])) or (len(norms) == 1 and norms[0] in vocab)
+        (aside if seen[line] >= 3 and not heard else kept).append(line)
+    return kept, aside
+
+
+def _subs_one_version(lines, heard_words):
+    """(lines, text taken out). Some scripts carry the VO text more than
+    once: an earlier draft of the translation beside the final one, a
+    description that repeats the intro, notes that quote the lines they
+    changed. All of it "was heard", so none of it is caught as a foreign
+    column, and timing it gives doubled words and captions that flash by.
+    When the script holds clearly more sayable text than the VO has words,
+    the script is read against the speech as one path (_subs_best_path).
+    A stretch the path goes over is a repeat when it reads like the VO or
+    like the lines the path did use, and is taken out. Text nobody said
+    and that repeats nothing is left for align_script, as before."""
+    said = {(heard_words[n]["norm"], heard_words[n + 1]["norm"]) for n in range(len(heard_words) - 1)}
+    flat = []                              # (line, position in line, norm)
+    for li, line in enumerate(lines):
+        for k, tok in enumerate(line.split()):
+            nrm = _subs_norm(tok)
+            if nrm:
+                flat.append((li, k, nrm))
+
+    def neighbours(pairs, reach=1):
+        """Which words sit beside a same-line neighbour (or one word along,
+        with reach 2) in a way `pairs` has."""
+        out = [False] * len(flat)
+        for step in range(1, reach + 1):
+            for x in range(len(flat) - step):
+                if flat[x][0] == flat[x + step][0] and (flat[x][2], flat[x + step][2]) in pairs:
+                    out[x] = out[x + step] = True
+        return out
+
+    n_heard = len(heard_words)
+    if n_heard < 20 or sum(neighbours(said)) <= 1.25 * n_heard or len(flat) * n_heard > SUBS_PATH_CELLS:
+        return lines, []
+    pairs = _subs_best_path([f[2] for f in flat], [h["norm"] for h in heard_words])
+    used = [j >= 0 for j in pairs]
+    # what the path's own text says, pair by pair (line ends and the odd
+    # misheard word in between don't break a pair)
+    said_words = [flat[x][2] for x in range(len(flat)) if used[x]]
+    on_path = set(zip(said_words, said_words[1:]))
+    like = neighbours(said | on_path, reach=2)
+    # where on the path each pair of words sits (first word's place in flat)
+    said_at = [x for x in range(len(flat)) if used[x]]
+    where = {}
+    for x, y in zip(said_at, said_at[1:]):
+        where.setdefault((flat[x][2], flat[y][2]), []).append(x)
+    gone = set()                           # places in flat to take out
+    repeats = []                           # (start, end, ends where the path picks up again, twins on the path)
+    i = 0
+    while i < len(flat):
+        if used[i]:
+            i += 1
+            continue
+        j = i
+        while j < len(flat) and not used[j]:
+            j += 1
+        # the stretch i..j, a line (or the part of a line inside it) at a time
+        parts, s = [], i
+        while s < j:
+            e = s
+            while e < j and flat[e][0] == flat[s][0]:
+                e += 1
+            parts.append([s, e, e - s >= 3 and sum(like[s:e]) >= max(2, 0.5 * (e - s))])
+            s = e
+        # a word or two left over between repeats, or at their tail, goes too
+        for n, part in enumerate(parts):
+            if not part[2] and part[1] - part[0] <= 2 and j - i >= 6:
+                before = parts[n - 1][2] if n else False
+                after = parts[n + 1][2] if n + 1 < len(parts) else False
+                if before and (after or n + 1 == len(parts) or sum(like[part[0]:part[1]]) > 0):
+                    part[2] = True
+        for s, e, rival in parts:
+            if rival:
+                gone.update(range(s, e))
+                twins = [min(where[pair], key=lambda y: abs(y - x))
+                         for x in range(s, e - 1) for pair in [(flat[x][2], flat[x + 1][2])] if pair in where]
+                repeats.append((s, e, e == j and j < len(flat), twins))
+        i = j
+    # Which copy does the VO use: the later one (the final draft sits after
+    # the earlier draft) or the earlier one? Whichever most repeats say.
+    later = sum(1 if y > s else -1 for s, _e, _r, twins in repeats for y in twins)
+    for s, e, resumes, twins in repeats:
+        # A table cell that runs over a page puts the tail of the OTHER
+        # draft straight after this page's part of the voiced one, and the
+        # path can run on into it for a line before it finds its way back.
+        # Then the words set aside here are the voiced draft's, and their
+        # twin on the path is the stray: swap them over.
+        against = [y for y in twins if (y > s) != (later > 0)]
+        if not resumes or later == 0 or len(against) < 2 or len(against) < len(twins) - len(against):
+            continue
+        a = min(against)
+        while a > 0 and flat[a - 1][0] == flat[a][0]:
+            a -= 1                                     # back to the start of that line
+        z = max(against) + 1
+        while z < len(flat) and used[z]:
+            z += 1                                     # on to where the path leaves it
+        if a < s < z or a < e <= z or sum(1 for x in range(a, z) if used[x]) > 12:
+            continue
+        if later > 0 and z <= s:
+            gone.update(range(a, s))                   # the stray, and the rest of its draft
+            gone.difference_update(range(s, e))
+    gone = {(flat[x][0], flat[x][1]) for x in gone}
+    if not gone:
+        return lines, []
+    kept, aside = [], []
+    for li, line in enumerate(lines):
+        toks = line.split()
+        out = [k for k in range(len(toks)) if (li, k) in gone]
+        if not out:
+            kept.append(line)
+            continue
+        # punctuation, arrows and dashes go with the words around them
+        rest = [k for k in range(len(toks)) if (li, k) not in gone and _subs_norm(toks[k])]
+        aside.append(" ".join(toks[k] for k in out) if rest else line)
+        if rest:
+            kept.append(" ".join(toks[k] for k in range(rest[0], rest[-1] + 1) if (li, k) not in gone))
+    return kept, aside
+
+
+def _subs_heard_words(heard):
+    """Resolve's captions [(start_s, end_s, text)] -> one entry per word,
+    its time shared out along the caption by length."""
+    out = []
+    for start, end, text in sorted(heard):
+        toks = [(t, _subs_norm(t)) for t in (text or "").split()]
+        toks = [(t, n) for t, n in toks if n]
+        total = sum(len(n) for _t, n in toks)
+        if not toks or end <= start:
+            continue
+        at = start
+        for _t, n in toks:
+            span = (end - start) * len(n) / total
+            out.append({"norm": n, "start": at, "end": at + span})
+            at += span
+    return out
+
+
+def _subs_blocks(a, b):
+    """Matching runs between script and heard words. A run of 3+ words is
+    trusted. Shorter runs only count when they sit close to a trusted run
+    on both sides -- a stray 'the' in a title must not anchor a caption."""
+    raw = [m for m in SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks() if m.size]
+    strong = [m for m in raw if m.size >= 3]
+    if not strong:
+        return [m for m in raw if m.size >= 2]
+    keep = []
+    for m in raw:
+        if m.size >= 3:
+            keep.append(m)
+            continue
+        near = min(max(abs(m.a - (s.a + s.size)), abs(m.b - (s.b + s.size))) if m.a >= s.a
+                   else max(abs(s.a - (m.a + m.size)), abs(s.b - (m.b + m.size))) for s in strong)
+        if near <= 8:
+            keep.append(m)
+    # A single small word ("de", "the", "a") matched on its own only counts
+    # when it sits the same number of words from its neighbours in the script
+    # as in the speech. Otherwise it is some other "de", and pinning a
+    # caption to it drags the words before it late.
+    out = []
+    for n, m in enumerate(keep):
+        if m.size == 1 and (len(a[m.a]) <= 3 or a[m.a] in SUBS_WEAK_WORDS):
+            before = out[-1] if out else None
+            after = keep[n + 1] if n + 1 < len(keep) else None
+            gap_before = (m.a - (before.a + before.size), m.b - (before.b + before.size)) if before else (m.a, m.b)
+            gap_after = (after.a - m.a - 1, after.b - m.b - 1) if after else (len(a) - m.a - 1, len(b) - m.b - 1)
+            if gap_before[0] != gap_before[1] and gap_after[0] != gap_after[1]:
+                continue
+        out.append(m)
+    return out
+
+
+def _subs_line_spans(words, i1, i2):
+    """Split script words i1..i2 into (start, end, covers_whole_line)."""
+    spans, i = [], i1
+    while i < i2:
+        j = i
+        while j < i2 and words[j]["line"] == words[i]["line"]:
+            j += 1
+        whole = (i == 0 or words[i - 1]["line"] != words[i]["line"]) and \
+                (j == len(words) or words[j]["line"] != words[i]["line"])
+        spans.append((i, j, whole))
+        i = j
+    return spans
+
+
+def align_script(words, heard_words):
+    """Give each spoken script word a start/end time. Returns (timed words,
+    skipped lines, heard-word index ranges that aren't in the script)."""
+    a = [w["norm"] for w in words]
+    b = [h["norm"] for h in heard_words]
+    blocks = _subs_blocks(a, b)
+    timed, skipped, unscripted = [], [], []
+
+    def place(i1, i2, j1, j2):
+        """Script words i1..i2 were said somewhere in heard words j1..j2."""
+        if i1 == i2:
+            if j2 > j1:
+                unscripted.append((j1, j2))
+            return
+        # The last word or two of a sentence the VO was in the middle of
+        # ("... another fun and unusual / photo / stop.") belong to it even
+        # when the transcriber lost them and the PDF put them on lines of
+        # their own. A heading never finishes somebody else's sentence.
+        tail = i1
+        if i1 > 0 and not words[i1 - 1]["sent"]:
+            for e in range(i1 + 1, min(i2, i1 + 3) + 1):
+                if words[e - 1]["sent"]:
+                    tail = e
+                    break
+        # ... but only if there is a hole in the speech for them. When the VO
+        # runs straight on ("... em direção ao | Central Waterfront") the odd
+        # words in between are the other language's column, carried over a
+        # page break, and nobody said them.
+        if tail > i1 and j1 == j2 and 0 < j1 < len(heard_words):
+            hole = heard_words[j1]["start"] - heard_words[j1 - 1]["end"]
+            if hole < max(0.3, 0.2 * (tail - i1)):
+                tail = i1
+        spans = _subs_line_spans(words, tail, i2) if j1 == j2 else _subs_line_spans(words, i1, i2)
+        if j1 == j2:
+            # nothing heard here. Whole lines are headings / notes, not VO.
+            # A word or two inside a spoken line is the transcriber's miss.
+            t = heard_words[j1 - 1]["end"] if j1 > 0 else (heard_words[0]["start"] if heard_words else 0.0)
+            for w in words[i1:tail]:
+                timed.append(dict(w, start=t, end=t, guess=True))
+            for s, e, whole in spans:
+                # A transcriber drops little words ("a", "the", "de"), never a
+                # "Fremont" or a "buildings": those are a heading stuck to the
+                # line, or the tail of the other language's column.
+                little = all(len(w["norm"]) <= 4 for w in words[s:e])
+                opens_line = s == 0 or words[s - 1]["line"] != words[s]["line"]
+                heading = opens_line and e - s >= 2 and all(
+                    w["text"][:1].isupper() and not w["sent"] and not w["clause"] for w in words[s:e])
+                if whole or e - s > 3 or not little or heading:
+                    skipped.append(" ".join(w["text"] for w in words[s:e]))
+                else:
+                    for w in words[s:e]:
+                        timed.append(dict(w, start=t, end=t, guess=True))
+            return
+        # More script here than speech: the surplus is headings and notes.
+        # Drop whole lines that sound least like what was heard until the
+        # script no longer outruns the speech.
+        heard_set = b[j1:j2]
+
+        def alike(norm):
+            return any(norm == h or SequenceMatcher(None, norm, h).ratio() >= 0.8 for h in heard_set)
+
+        def likeness(s, e):
+            return sum(1 for w in words[s:e] if alike(w["norm"])) / (e - s)
+
+        surplus = (i2 - i1) - (j2 - j1)
+        dropped = set()
+        for s, e, whole in sorted((sp for sp in spans if sp[2]), key=lambda sp: likeness(sp[0], sp[1])):
+            # "SEGMENT 3, Centrum", "INTRO": a label in capitals that sounds
+            # like nothing that was said goes whatever the word count says
+            label = words[s]["text"].strip("\"'“‘(")[:4].isupper() and likeness(s, e) == 0 and not any(
+                w["text"].lstrip("\"'“‘(")[:1].islower() or w["sent"] for w in words[s:e])
+            if label and s >= tail:
+                dropped.add(s)
+                surplus -= e - s
+                skipped.append(" ".join(w["text"] for w in words[s:e]))
+                continue
+            nothing_like_it = e - s >= 4 and likeness(s, e) == 0
+            if (surplus < (e - s) and not nothing_like_it) or likeness(s, e) >= 0.5 or s < tail:
+                continue
+            dropped.add(s)
+            surplus -= e - s
+            skipped.append(" ".join(w["text"] for w in words[s:e]))
+        keep = [k for s, e, _w in spans if s not in dropped for k in range(s, e)]
+        # Still far more script than speech, with no whole line to blame:
+        # the script has something else sharing these lines (a second
+        # language set beside the first). Keep the words that sit against
+        # the matched text on their own line, or sound like what was heard.
+        room = (j2 - j1) + 2
+        if len(keep) > room + 3:
+            left_line = words[i1 - 1]["line"] if i1 > 0 else None
+            right_line = words[i2]["line"] if i2 < len(words) else None
+            chosen = {k for k in keep if alike(words[k]["norm"])}
+            head = [k for k in keep if words[k]["line"] == left_line]
+            tail = [k for k in reversed(keep) if words[k]["line"] == right_line]
+            turn = 0
+            while len(chosen) < room and (head or tail):
+                side = head if (turn % 2 == 0 and head) or not tail else tail
+                chosen.add(side.pop(0))
+                turn += 1
+            if chosen:
+                gone = [k for k in keep if k not in chosen]
+                skipped.append(" ".join(words[k]["text"] for k in gone))
+                keep = [k for k in keep if k in chosen]
+        if not keep:
+            unscripted.append((j1, j2))
+            return
+        hs = heard_words[j1:j2]
+        if len(keep) == len(hs):
+            for k, h in zip(keep, hs):                 # word for word
+                timed.append(dict(words[k], start=h["start"], end=h["end"]))
+            return
+        # Otherwise share the speech out by length. A sentence end in the
+        # script is pinned to a pause in the speech when they pair up, so
+        # the first word after a pause never starts before it.
+        s_cuts = [n + 1 for n, k in enumerate(keep[:-1]) if words[k]["sent"]]
+        h_cuts = [n + 1 for n in range(len(hs) - 1) if hs[n + 1]["start"] - hs[n]["end"] >= 0.5]
+        if not s_cuts or len(s_cuts) != len(h_cuts):
+            s_cuts, h_cuts = [], []
+        for (sa, sb), (ha, hb) in zip(zip([0] + s_cuts, s_cuts + [len(keep)]), zip([0] + h_cuts, h_cuts + [len(hs)])):
+            part, speech = keep[sa:sb], hs[ha:hb]
+            lengths = [h["end"] - h["start"] for h in speech]
+            total_t = sum(lengths) or 1e-6
+            total_c = sum(len(words[k]["norm"]) for k in part)
+
+            def when(share, opening):
+                left = share * total_t
+                for h, d in zip(speech, lengths):
+                    if left < d - 1e-9 or (not opening and left <= d + 1e-9):
+                        return h["start"] + min(left, d)
+                    left -= d
+                return speech[-1]["end"]
+
+            done = 0
+            for k in part:
+                start = when(done / total_c, True)
+                done += len(words[k]["norm"])
+                timed.append(dict(words[k], start=start, end=max(start, when(done / total_c, False))))
+
+    pi = pj = 0
+    for m in blocks:
+        place(pi, m.a, pj, m.b)
+        for k in range(m.size):
+            h = heard_words[m.b + k]
+            timed.append(dict(words[m.a + k], start=h["start"], end=h["end"]))
+        pi, pj = m.a + m.size, m.b + m.size
+    place(pi, len(words), pj, len(heard_words))
+
+    # A full stop the VO read straight through, with a small letter after it
+    # on the next line of the script, wasn't a sentence end.
+    for n, w in enumerate(timed[:-1]):
+        nxt = timed[n + 1]
+        if w["sent"] and nxt["line"] != w["line"] and w["text"].rstrip("\"'”’)]").endswith(".") \
+                and nxt["text"].lstrip("\"'“‘([")[:1].islower() and nxt["start"] - w["end"] < 0.25:
+            w["sent"] = False
+    # A word the transcriber missed has no time of its own. It sits against
+    # the word before it, unless that word ended a sentence (or there is
+    # none): then it opens the next sentence and sits against the word after.
+    for n, w in enumerate(timed):
+        if not w.get("guess"):
+            continue
+        before = timed[n - 1] if n else None
+        after = next((x for x in timed[n + 1:] if not x.get("guess")), None)
+        if before is not None and not before["sent"]:
+            w["start"] = w["end"] = before["end"]
+        elif after is not None:
+            w["start"] = w["end"] = after["start"]
+        elif before is not None:
+            w["start"] = w["end"] = before["end"]
+    return timed, skipped, unscripted
+
+
+# ------------------------------------------------------------- caption layout
+def _subs_len(tokens):
+    return sum(len(t) for t in tokens) + max(0, len(tokens) - 1)
+
+
+def _subs_splits_name(last, nxt):
+    """True when a break between these two words cuts a name in half."""
+    return (last[:1].isupper() and nxt[:1].isupper() and last[-1:].isalnum()
+            and last.lower() not in SUBS_WEAK_WORDS)
+
+
+def _subs_shape(state):
+    """(single, two) for the dialog's "Caption lines" choice. single: the
+    longest a one-line caption may be (None = the longest-line setting).
+    two: whether a caption may wrap onto a second line."""
+    choice = int((state or {}).get("shape", 0) or 0)
+    if choice == 1:
+        return SUBS_SINGLE_CHARS, False
+    if choice == 2:
+        return SUBS_SINGLE_CHARS, True
+    return None, True
+
+
+def _subs_layout(tokens, width, single=None, two=True):
+    """(lines, flaw). One line when it fits (within `single` characters
+    when that is set, else within `width`). Otherwise two, bottom-heavy:
+    the top line is only ever the longer one when it ends on a comma (or
+    other punctuation), because breaking where the VO breathes reads
+    better than an even split. flaw is above zero when the only break on
+    offer strands a "the" / "of" or cuts a name in half, so the caption
+    builder can try a different caption instead. Returns (None, 0) when
+    the words can't be laid out at this width, or need a second line
+    when `two` is off."""
+    if _subs_len(tokens) <= (single or width):
+        return [" ".join(tokens)], 0.0
+    if not two:
+        return None, 0.0
+    best = None
+    for k in range(1, len(tokens)):
+        top, bottom = _subs_len(tokens[:k]), _subs_len(tokens[k:])
+        if top > width or bottom > width:
+            continue
+        last, flaw = tokens[k - 1], 0.0
+        at_comma = last.rstrip("\"'”’").endswith((",", ";", ":", ".", "!", "?", "—", "–"))
+        if top > bottom and not at_comma:
+            continue                       # bottom-heavy, unless the break is at a comma
+        if _fold_accents(last.lower().strip("\"'“‘(")) in SUBS_WEAK_WORDS:
+            flaw = 6.0                     # don't strand "the" / "of" / "à" at a line end
+        elif _subs_splits_name(last, tokens[k]):
+            flaw = 12.0                    # keep "Chao Phraya" on one line
+        cost = abs(bottom - top) * 0.5 + flaw * 2   # a clean break beats an even one
+        if at_comma:
+            cost -= 8                      # breaking after punctuation reads best
+        if best is None or cost < best[0]:
+            best = (cost, k, flaw)
+    if best is None:
+        return None, 0.0
+    k = best[1]
+    return [" ".join(tokens[:k]), " ".join(tokens[k:])], best[2]
+
+
+def split_two_lines(tokens, width, single=None, two=True):
+    return _subs_layout(tokens, width, single, two)[0]
+
+
+def build_captions(timed, width, fps, single=None, two=True):
+    """Group timed words into captions of up to two lines (one line only
+    when `two` is off). Breaks at pauses and sentence ends first, then
+    commas, never mid-phrase if it can help it. Returns
+    [{start, end, lines}] in seconds."""
+    one = single or width
+    reach = max(one, 2 * width + 1) if two else one   # the most text a caption can hold
+    full = width if two else one                      # what counts as a well-filled line
+    # 1. hard breaks: a sentence end or a pause in the VO always ends a caption
+    runs, cur = [], []
+    for idx, w in enumerate(timed):
+        cur.append(w)
+        nxt = timed[idx + 1] if idx + 1 < len(timed) else None
+        if nxt is None or w["sent"] or nxt["start"] - w["end"] >= SUBS_PAUSE_SECONDS:
+            runs.append(cur)
+            cur = []
+
+    # 2. inside a run, pick the cuts. A caption should end where the VO
+    #    takes a breath: after a comma if there is one in reach. A cut in
+    #    the middle of a phrase costs more, most of all after "the" / "of"
+    #    or through the middle of a name, and stubs of a word or two are
+    #    avoided.
+    def cost(ws, nxt):
+        text = [w["text"] for w in ws]
+        lines, flaw = _subs_layout(text, width, single, two)
+        if lines is None:
+            return None if len(ws) > 1 else 10.0      # one over-long word stands alone
+        k = SUBS_COST
+        c = k["caption"] + flaw
+        if nxt is not None and not ws[-1]["clause"]:
+            c += k["mid_phrase"]
+            if ws[-1]["norm"] in SUBS_WEAK_WORDS:
+                c += k["weak_end"]
+            elif _subs_splits_name(ws[-1]["text"], nxt["text"]):
+                c += k["name_split"]
+            elif nxt["norm"] in SUBS_JOINERS:
+                c -= k["before_joiner"]    # "... / and the best place" reads fine
+        if len(ws) > 2:
+            # a word or two left hanging on the wrong side of a comma:
+            # "bowls; it's said to ..." or "... River, where longtail"
+            if ws[0]["clause"]:
+                c += k["fragment"]
+            if nxt is not None and not ws[-1]["clause"] and (ws[-2]["clause"] or ws[-3]["clause"]):
+                c += k["fragment"]
+        size = _subs_len(text)
+        if size < k["stub_size"] * full:
+            c += k["stub"] * (1 - size / (k["stub_size"] * full))
+        spoken = ws[-1]["end"] - ws[0]["start"]
+        if spoken < k["flash_seconds"]:    # gone before anyone can read it
+            c += k["flash"] * (1 - spoken / k["flash_seconds"])
+        return c
+
+    groups = []
+    for run in runs:
+        n = len(run)
+        best = [0.0] + [None] * n
+        back = [0] * (n + 1)
+        for i in range(1, n + 1):
+            for j in range(i - 1, -1, -1):
+                if best[j] is None:
+                    continue
+                if _subs_len([w["text"] for w in run[j:i]]) > reach:
+                    break
+                c = cost(run[j:i], run[i] if i < n else None)
+                if c is not None and (best[i] is None or best[j] + c < best[i]):
+                    best[i], back[i] = best[j] + c, j
+        cuts, i = [], n
+        while i > 0:
+            cuts.append((back[i], i))
+            i = back[i]
+        groups.extend(run[a:z] for a, z in reversed(cuts))
+
+    frame = 1.0 / fps
+    caps = []
+    for g in groups:
+        lines = (split_two_lines([w["text"] for w in g], width, single, two)
+                 or [" ".join(w["text"] for w in g)])
+        caps.append({"start": g[0]["start"], "end": g[-1]["end"], "lines": lines})
+    # Starts first, on whole frames, so "one second" and "until the next
+    # caption" below are exact to the frame.
+    for c in caps:
+        c["start"] = round(c["start"] * fps) / fps
+    for n, c in enumerate(caps):
+        limit = caps[n + 1]["start"] - SUBS_GAP_FRAMES * frame if n + 1 < len(caps) else None
+        # Every caption holds for one second after its last word, then goes.
+        # If the next caption starts inside that second it takes over at its
+        # own start: a hold never runs over, or delays, the caption after it.
+        spoken = round(c["end"] * fps) / fps
+        c["end"] = max(spoken + SUBS_HOLD_SECONDS, c["start"] + SUBS_MIN_SECONDS)
+        if limit is not None and c["end"] > limit:
+            c["end"] = limit
+        c["end"] = max(round(c["end"] * fps) / fps, c["start"] + frame)
+    return caps
+
+
+def _subs_stamp(seconds):
+    ms = int(round(max(0.0, seconds) * 1000))
+    return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02},{ms % 1000:03}"
+
+
+def captions_to_srt(caps, offset=0.0):
+    """offset: seconds added to every time, so the file can carry the
+    timeline's own timecode (01:00:00 start) the way Resolve's export does."""
+    out = []
+    for n, c in enumerate(caps, 1):
+        out.append(f"{n}\n{_subs_stamp(c['start'] + offset)} --> {_subs_stamp(c['end'] + offset)}\n"
+                   + "\n".join(c["lines"]) + "\n")
+    return "\n".join(out)
+
+
+def script_to_captions(lines, heard, width, fps, single=None, two=True):
+    """Everything between 'script text + what Resolve heard' and captions."""
+    heard_words = _subs_heard_words(heard)
+    lines, furniture = _subs_drop_furniture(lines, heard_words)
+    lines, aside, parted = _subs_spoken_lines(lines, heard_words)
+    lines, rivals = _subs_one_version(lines, heard_words)
+    words = _subs_script_words(lines)
+    timed, skipped, ranges = align_script(words, heard_words)
+    caps = build_captions(timed, width, fps, single, two)
+    # VO nobody wrote down: three or more words in a row with no script
+    holes = [(heard_words[j1]["start"], heard_words[j2 - 1]["end"],
+              " ".join(h["norm"] for h in heard_words[j1:j2]))
+             for j1, j2 in ranges if j2 - j1 >= 3]
+    return caps, {"script_words": len(words), "heard_words": len(heard_words),
+                  "used_words": len(timed), "skipped": furniture + aside + rivals + skipped,
+                  "unscripted": sum(j2 - j1 for j1, j2 in ranges), "holes": holes,
+                  # two languages sharing most lines: the PDF read straight across
+                  "two_up": parted >= 5 and parted >= 0.25 * len(lines),
+                  # the VO text is in the script more than once (drafts side by side)
+                  "versions": len(rivals),
+                  "matched": min(len(heard_words), sum(1 for w in timed if not w.get("guess")))}
+
+
+# -------------------------------------------------------------------- Resolve
+def timeline_timing(timeline):
+    """How this timeline counts time, checked per timeline because old
+    projects differ: {"fps": the real rate (29.97 is 30000/1001), "label":
+    "29.97", "drop": True / False / None if Resolve won't say, "start":
+    the start timecode as text}. Drop-frame only changes how frames are
+    labelled, never how long they last, so caption times always come from
+    frames / real rate; what it does change is where the hour lands,
+    which timeline_start_seconds() reads off the start timecode."""
+    label = str(timeline.GetSetting("timelineFrameRate") or "29.97").strip()
+    try:
+        fps = float(label.split()[0])
+    except Exception:
+        fps, label = 29.97, "29.97"
+    nominal = round(fps)
+    if abs(fps - nominal) > 0.005 and abs(fps - nominal * 1000 / 1001) < 0.02:
+        fps = nominal * 1000 / 1001.0        # 23.976, 29.97, 59.94, 119.88
+    start = ""
+    try:
+        start = str(timeline.GetStartTimecode() or "").strip()
+    except Exception:
+        pass
+    drop = None
+    try:
+        flag = str(timeline.GetSetting("timelineDropFrameTimecode")).strip().lower()
+        if flag in ("1", "true"):
+            drop = True
+        elif flag in ("0", "false"):
+            drop = False
+    except Exception:
+        pass
+    if drop is None and start:
+        drop = ";" in start                  # Resolve writes drop-frame as 01:00:00;00
+    return {"fps": fps, "label": label, "drop": drop, "start": start}
+
+
+def _subs_track_items(timeline):
+    out = {}
+    for i in range(1, int(timeline.GetTrackCount("subtitle") or 0) + 1):
+        out[i] = list(timeline.GetItemListInTrack("subtitle", i) or [])
+    return out
+
+
+def _subs_item_key(item):
+    try:
+        return (int(item.GetStart()), int(item.GetEnd()), item.GetName() or "")
+    except Exception:
+        return None
+
+
+SUBS_LISTEN_NOTES = []      # what happened on the last listen, for the report
+SUBS_TRACK_NAME = "Script to Subtitles"      # what the tool calls the subtitle track it fills
+SUBS_WORK_NAME = "Script to Subtitles (working)"
+
+
+def _subs_settled(timeline, sleep):
+    """The subtitle tracks, read until two reads in a row agree. Straight
+    after a timeline is opened Resolve can still be filling them in."""
+    def sig(tracks):
+        return [(i, len(its), _subs_item_key(its[0]) if its else None) for i, its in sorted(tracks.items())]
+    last = _subs_track_items(timeline)
+    for _try in range(6):
+        sleep(0.4)
+        now = _subs_track_items(timeline)
+        if sig(now) == sig(last):
+            return now
+        last = now
+    return last
+
+
+def subtitle_tracks_brief(timeline):
+    """'ST1 "Subtitle" 54, ST2 "Script to Subtitles 13:40" 58' for the report."""
+    parts = []
+    try:
+        for i, items in sorted(_subs_track_items(timeline).items()):
+            try:
+                name = timeline.GetTrackName("subtitle", i) or ""
+            except Exception:
+                name = ""
+            parts.append(f"ST{i} \"{name}\" {len(items)}")
+    except Exception:
+        return "couldn't be read"
+    return ", ".join(parts) or "none"
+
+
+def _subs_protect(timeline, tracks):
+    """Lock every subtitle track that already holds captions, so nothing
+    Resolve or this tool does next can write over them. Returns what was
+    locked, as the first caption of each (track numbers can shift)."""
+    held = []
+    for i, items in sorted(tracks.items()):
+        if not items:
+            continue
+        try:
+            if not timeline.GetIsTrackLocked("subtitle", i) and timeline.SetTrackLock("subtitle", i, True):
+                held.append(_subs_item_key(items[0]))
+        except Exception:
+            pass
+    return held
+
+
+def _subs_release(timeline, held):
+    if not held:
+        return
+    try:
+        for i, items in sorted(_subs_track_items(timeline).items()):
+            if items and _subs_item_key(items[0]) in held:
+                timeline.SetTrackLock("subtitle", i, False)
+    except Exception:
+        pass
+    del held[:]
+
+
+def _subs_transcribe(timeline, language_attr, sleep):
+    """One 'Create Subtitles from Audio' pass with the audio as it is now.
+    Returns ([(start_s, end_s, text)] or None if Resolve refused, note)."""
+    fps = timeline_timing(timeline)["fps"]
+    before = _subs_settled(timeline, sleep)
+    seen = {_subs_item_key(it) for items in before.values() for it in items}
+    settings = {
+        resolve.SUBTITLE_LANGUAGE: getattr(resolve, language_attr, resolve.AUTO_CAPTION_AUTO),
+        resolve.SUBTITLE_CHARS_PER_LINE: SUBS_LISTEN_CHARS,
+        resolve.SUBTITLE_LINE_BREAK: resolve.AUTO_CAPTION_LINE_SINGLE,
+        resolve.SUBTITLE_GAP: 0,
+    }
+    heard, junk, chosen, after = [], [], None, before
+    began = _time.time()
+    try:
+        if not timeline.CreateSubtitlesFromAudio(settings):
+            return None, f"Resolve said no after {_time.time() - began:.0f}s"
+        took = _time.time() - began
+        # Resolve normally does the whole job inside that call. If it came
+        # back at once it may still be working, so give it longer to show
+        # something -- but never the 20 minutes a silent failure used to cost.
+        grace = SUBS_GRACE_SLOW if took < 3 else SUBS_GRACE_QUICK
+        waited, last, stable, fresh = 0.0, -1, 0, []
+        while waited < SUBS_TRANSCRIBE_TIMEOUT:
+            after = _subs_track_items(timeline)
+            fresh = [(i, it) for i, items in after.items() for it in items if _subs_item_key(it) not in seen]
+            if not fresh and waited >= grace:
+                break
+            if fresh and len(fresh) == last:
+                stable += 1
+                if stable >= 2:
+                    break
+            else:
+                stable = 0
+            last = len(fresh)
+            sleep(1.0)
+            waited += 1.0
+        # Which of the new captions are Resolve's working ones? They sit on
+        # one track and are short single lines (that is what was asked for).
+        # Anything else that looks new is an older caption Resolve nudged
+        # or cut into while it worked, and is not something it heard.
+        by_track = {}
+        for i, item in fresh:
+            by_track.setdefault(i, []).append(item)
+
+        def working(item):
+            text = (item.GetName() or "").strip()
+            return "\n" not in text and len(text) <= SUBS_LISTEN_CHARS + 12
+
+        rawish = [i for i, its in by_track.items() if sum(1 for it in its if working(it)) >= 0.8 * len(its)]
+        new_ones = [i for i in rawish if i not in before or not before[i]]
+        if by_track:
+            chosen = max(new_ones or rawish or by_track)
+            junk = by_track[chosen]
+        start = int(timeline.GetStartFrame())
+        # Everything on that track counts, not only what looks new: a working
+        # caption can match an older one to the frame and the letter.
+        for item in (after.get(chosen, []) if chosen is not None else []):
+            text = (item.GetName() or "").replace("\n", " ").strip()
+            a, z = (int(item.GetStart()) - start) / fps, (int(item.GetEnd()) - start) / fps
+            # a long line squeezed into a few frames is the stub of an older
+            # caption, not speech
+            if text and z > a and len(text) / (z - a) <= 40 and working(item):
+                heard.append((a, z, text))
+        heard.sort()
+        if chosen is not None:
+            try:
+                timeline.SetTrackName("subtitle", chosen, SUBS_WORK_NAME)
+            except Exception:
+                pass
+        note = (f"Resolve took {took:.0f}s and made {len(heard)} caption(s) on ST{chosen}"
+                if chosen is not None else f"Resolve took {took:.0f}s and made no captions")
+        note += f"; subtitle tracks {len(before)} -> {len(after)}"
+        if len(by_track) > 1:
+            note += f" (other tracks changed too: {', '.join(f'ST{i}' for i in sorted(by_track) if i != chosen)})"
+        return heard, note
+    finally:
+        # Take Resolve's working captions away again: the whole track when it
+        # is new and holds nothing else, otherwise just those captions.
+        # Nothing on any other track is touched.
+        try:
+            if chosen is not None:
+                on_it = after.get(chosen, [])
+                mostly_working = sum(1 for it in on_it if "\n" not in (it.GetName() or "").strip()
+                                     and len((it.GetName() or "").strip()) <= SUBS_LISTEN_CHARS + 12) >= 0.8 * max(1, len(on_it))
+                if len(after) > len(before) and mostly_working:
+                    timeline.DeleteTrack("subtitle", chosen)
+                else:
+                    timeline.DeleteClips(junk, False)
+        except Exception:
+            log("  Couldn't remove Resolve's temporary subtitle track -- delete it by hand.")
+
+
+def listen_to_track(timeline, track_index, language_attr, sleep=None):
+    """Have Resolve transcribe the VO and hand back [(start_s, end_s, text)]
+    measured from the start of the timeline, or None if Resolve refused.
+    Subtitle tracks that already hold captions are locked first so Resolve
+    has to work on a track of its own. It listens with only the VO track
+    switched on; if that comes back empty, once more with the audio as the
+    editor left it; and if the locks were the problem, once more without
+    them. Audio tracks and locks are always put back."""
+    sleep = sleep or _time.sleep
+    del SUBS_LISTEN_NOTES[:]
+    n_audio = int(timeline.GetTrackCount("audio") or 0)
+    original = {i: bool(timeline.GetIsTrackEnabled("audio", i)) for i in range(1, n_audio + 1)}
+    label = f"A{track_index}"
+    held = _subs_protect(timeline, _subs_settled(timeline, sleep))
+
+    def solo(on):
+        for i in range(1, n_audio + 1):
+            timeline.SetTrackEnable("audio", i, (i == track_index) if on else original[i])
+
+    try:
+        solo(True)
+        heard, note = _subs_transcribe(timeline, language_attr, sleep)
+        SUBS_LISTEN_NOTES.append(f"{label} on its own: {note}")
+        if heard:
+            return heard
+        if heard is not None:
+            solo(False)
+            heard, note = _subs_transcribe(timeline, language_attr, sleep)
+            SUBS_LISTEN_NOTES.append(f"whole timeline as it plays: {note}")
+            if heard:
+                SUBS_LISTEN_NOTES.append("mix")
+                return heard
+        if held:
+            _subs_release(timeline, held)
+            solo(True)
+            heard, note = _subs_transcribe(timeline, language_attr, sleep)
+            SUBS_LISTEN_NOTES.append(f"{label} again, with the existing subtitle tracks unlocked: {note}")
+        return heard
+    finally:
+        for i, state in original.items():
+            try:
+                timeline.SetTrackEnable("audio", i, state)
+            except Exception:
+                pass
+        _subs_release(timeline, held)
+
+
+def open_timeline(project, timeline, sleep=None):
+    """Make this the timeline Resolve is showing, on the Edit page, and
+    hand back Resolve's own handle to it. None if it won't switch."""
+    sleep = sleep or _time.sleep
+    try:
+        if (resolve.GetCurrentPage() or "").lower() not in ("edit", "cut"):
+            resolve.OpenPage("edit")
+    except Exception:
+        pass
+    want = timeline.GetName()
+    try:
+        wanted_id = timeline.GetUniqueId()
+    except Exception:
+        wanted_id = None
+    project.SetCurrentTimeline(timeline)
+    get_current = getattr(project, "GetCurrentTimeline", None)
+    if get_current is None:
+        return timeline
+    for _try in range(10):
+        current = get_current()
+        try:
+            same = current is not None and (current.GetUniqueId() == wanted_id if wanted_id else current.GetName() == want)
+        except Exception:
+            same = current is not None and current.GetName() == want
+        if same:
+            sleep(1.0)                     # let the page finish loading it
+            return current
+        sleep(0.5)
+        project.SetCurrentTimeline(timeline)
+    return None
+
+
+SUBS_PLACE_NOTES = []       # what happened on the last placement, for the report
+SUBS_PLACE_CLEARED = []     # ... and what older subtitles were cleared once the new ones were in
+
+
+def clear_subtitle_tracks(timeline, keep=None):
+    """Take every subtitle track off the timeline, locked or not, except
+    track number `keep`. Returns (tracks removed, captions removed,
+    captions that wouldn't go, where `keep` sits afterwards)."""
+    tracks = _subs_track_items(timeline)
+    doomed = [i for i in sorted(tracks, reverse=True) if i != keep]
+    n_caps = sum(len(tracks[i]) for i in doomed)
+    for i in doomed:
+        try:
+            timeline.SetTrackLock("subtitle", i, False)
+        except Exception:
+            pass
+        gone = False
+        try:
+            gone = bool(timeline.DeleteTrack("subtitle", i))
+        except Exception:
+            pass
+        if gone:
+            if keep is not None and i < keep:
+                keep -= 1
+        else:                              # Resolve won't always drop a track: empty it instead
+            try:
+                items = list(timeline.GetItemListInTrack("subtitle", i) or [])
+                if items:
+                    timeline.DeleteClips(items, False)
+            except Exception:
+                pass
+    left = sum(len(v) for i, v in _subs_track_items(timeline).items() if i != keep)
+    return len(doomed), n_caps - left, left, keep
+
+
+def _subs_fresh_copy(srt_path):
+    """A copy of the captions under a name Resolve has never imported.
+    Resolve keeps what it read the first time it imported a path, so the
+    same path twice hands back the OLD captions."""
+    try:
+        folder = os.path.join(tempfile.gettempdir(), "infinite_forms_subtitles")
+        os.makedirs(folder, exist_ok=True)
+        stem = os.path.splitext(os.path.basename(srt_path))[0]
+        stamp, n = _time.strftime("%Y%m%d-%H%M%S"), 1
+        path = os.path.join(folder, f"{stem} {stamp}.srt")
+        while os.path.exists(path):        # never a name Resolve has imported before
+            n += 1
+            path = os.path.join(folder, f"{stem} {stamp}-{n}.srt")
+        with open(srt_path, "r", encoding="utf-8") as src, open(path, "w", encoding="utf-8") as dst:
+            dst.write(src.read())
+        return path
+    except Exception:
+        return srt_path
+
+
+def _subs_file_away(media_pool, items):
+    """Tidy the imported .srt into a 'Script to Subtitles' bin. Done after
+    the captions are on the timeline, and never allowed to matter."""
+    try:
+        root = media_pool.GetRootFolder()
+        bin_ = next((f for f in root.GetSubFolderList() or [] if f.GetName() == SUBS_TRACK_NAME), None)
+        if bin_ is None:
+            was = media_pool.GetCurrentFolder()
+            bin_ = media_pool.AddSubFolder(root, SUBS_TRACK_NAME)
+            if was:
+                media_pool.SetCurrentFolder(was)
+        if bin_:
+            media_pool.MoveClips(list(items), bin_)
+    except Exception:
+        pass
+
+
+SUBS_IMPORTED = []          # .srt clips this run imported; filed in their bin once every video is done
+
+
+def subtitles_on_timeline(timeline, fps):
+    """[(track number, track name, captions)] for every subtitle track that
+    holds captions, the captions as build_captions() makes them (seconds
+    from the timeline start), so they can be written out as an .srt."""
+    out = []
+    start = int(timeline.GetStartFrame())
+    for i, items in sorted(_subs_track_items(timeline).items()):
+        caps = []
+        for it in items:
+            try:
+                caps.append({"start": (int(it.GetStart()) - start) / fps, "end": (int(it.GetEnd()) - start) / fps,
+                             "lines": [l for l in (it.GetName() or "").split("\n") if l.strip()] or [""]})
+            except Exception:
+                pass
+        if caps:
+            try:
+                name = timeline.GetTrackName("subtitle", i) or ""
+            except Exception:
+                name = ""
+            out.append((i, name, sorted(caps, key=lambda c: c["start"])))
+    return out
+
+
+def subtitles_finish_run(media_pool):
+    """After the last video: tidy this run's imported .srt clips into their
+    bin. Left until now so nothing about the Media Pool changes between one
+    video's captions being imported and being put on its timeline."""
+    if SUBS_IMPORTED:
+        _subs_file_away(media_pool, list(SUBS_IMPORTED))
+    del SUBS_IMPORTED[:]
+
+
+def place_srt_on_timeline(media_pool, timeline, srt_path, sleep=None, project=None,
+                          first_frame=None, count=None, clear_first=False):
+    """Import the SRT and lay it on a subtitle track from the start of the
+    timeline. Returns True only when the captions really landed, in the
+    right place (first_frame: where the first caption should start, in
+    timeline frames).
+
+    Resolve adds an imported .srt AFTER whatever the subtitle track already
+    holds, and adds nothing while a subtitle track is locked. So nothing is
+    locked here, and with clear_first every subtitle track is taken off
+    before the captions go on: that is the only state they land in the
+    right place from. Without clear_first the captions are still tried, and
+    taken off again if they land late. Every try is checked, and what
+    Resolve answered goes in the report."""
+    sleep = sleep or _time.sleep
+    del SUBS_PLACE_NOTES[:]
+    SUBS_PLACE_CLEARED[:] = []
+    try:
+        if project is not None:
+            current = project.GetCurrentTimeline()
+            if current is None or current.GetUniqueId() != timeline.GetUniqueId():
+                project.SetCurrentTimeline(timeline)      # captions go on whichever timeline is open
+                sleep(1.0)
+    except Exception:
+        pass
+    before = _subs_settled(timeline, sleep)
+    for i in before:                                      # a locked subtitle track stops Resolve adding any
+        try:
+            timeline.SetTrackLock("subtitle", i, False)
+        except Exception:
+            pass
+    if clear_first and before:
+        try:
+            n_tracks, n_caps, left, _keep = clear_subtitle_tracks(timeline)
+            if n_caps or left:
+                SUBS_PLACE_CLEARED.append(f"{n_caps} caption(s) on {n_tracks} subtitle track(s)"
+                                          + (f"; {left} wouldn't delete" if left else ""))
+        except Exception as exc:
+            SUBS_PLACE_CLEARED.append(f"couldn't clear them ({exc})")
+    sleep(1.0)                                            # let Resolve take the unlocking and clearing in
+    before = _subs_track_items(timeline)
+    old_sets = [frozenset(_subs_item_key(it) for it in its) for its in before.values() if its]
+    try:
+        items = media_pool.ImportMedia([_subs_fresh_copy(srt_path)]) or []
+    except Exception as exc:
+        SUBS_PLACE_NOTES.append(f"Resolve stopped while importing the captions ({exc})")
+        return False
+    if not items:
+        SUBS_PLACE_NOTES.append("Resolve wouldn't import the .srt into the Media Pool")
+        return False
+    SUBS_IMPORTED.extend(items)
+    sleep(0.5)
+    start = int(timeline.GetStartFrame())
+    tried, added_track, late = [], False, False
+
+    def in_place(new):
+        if first_frame is None:
+            return True
+        try:
+            off = min(int(it.GetStart()) for it in new) - int(first_frame)
+        except Exception:
+            return True
+        return abs(off) <= 3 and (count is None or len(new) >= 0.8 * count)
+
+    def landed_on():
+        """(track, its new captions) once a track shows captions that
+        weren't there before, else (None, []). Tracks are told apart by
+        what is on them, not by number: Resolve can renumber tracks."""
+        for _try in range(10):
+            found = []
+            for i, its in sorted(_subs_track_items(timeline).items()):
+                keys = frozenset(_subs_item_key(it) for it in its)
+                if not its or keys in old_sets:
+                    continue                              # empty, or a track from before (wherever it sits now)
+                grown = max((o for o in old_sets if o < keys), key=len, default=None)
+                new = [it for it in its if _subs_item_key(it) not in grown] if grown else list(its)
+                found.append((i, new))
+            if found:
+                return next(((i, new) for i, new in found if in_place(new)), found[0])
+            sleep(0.5)
+        return None, []
+
+    def answered(ret):
+        """What AppendToTimeline handed back, in a few words."""
+        got = [x for x in ret if x] if isinstance(ret, (list, tuple)) else ([ret] if ret else [])
+        if not got:
+            return [], "Resolve answered with nothing"
+        text = f"Resolve answered with {len(got)} item(s)"
+        try:
+            kind = got[0].GetTrackTypeAndIndex()
+            text += f" on {kind[0]} track {kind[1]}"
+        except Exception:
+            pass
+        return got, text
+
+    def at_start():
+        return media_pool.AppendToTimeline([{"mediaPoolItem": items[0], "recordFrame": start}])
+
+    def on_added_track():
+        nonlocal added_track
+        added_track = bool(timeline.AddTrack("subtitle"))
+        sleep(0.5)
+        return media_pool.AppendToTimeline([{"mediaPoolItem": items[0], "recordFrame": start,
+                                             "trackIndex": int(timeline.GetTrackCount("subtitle") or 1)}])
+
+    def plain():
+        timeline.SetCurrentTimecode(timeline.GetStartTimecode())
+        return media_pool.AppendToTimeline([items[0]])
+
+    track = None
+    for label, way in (("asked once", at_start), ("with a subtitle track made first", on_added_track),
+                       ("as a plain append", plain)):
+        try:
+            got, said = answered(way())
+        except Exception as exc:
+            tried.append(f"{label}: stopped ({exc})")
+            continue
+        where, new = landed_on()
+        if where is None and got:                         # Resolve says they went somewhere this can't see yet
+            new, where = got, 0
+        if where is None:
+            tried.append(f"{label}: {said}, and nothing appeared on a subtitle track")
+            continue
+        if in_place(new):
+            track = where
+            tried.append(f"{label}: worked")
+            break
+        try:
+            off = min(int(it.GetStart()) for it in new) - int(first_frame)
+            late = late or off > 3
+            tried.append(f"{label}: {said}; the captions landed {abs(off)} frames {'late' if off > 0 else 'early'}"
+                         f" ({abs(off) / max(1.0, timeline_timing(timeline)['fps']):.0f}s), so they were taken off again")
+            timeline.DeleteClips(new, False)
+            sleep(0.5)
+        except Exception:
+            tried.append(f"{label}: {said}; the captions landed in the wrong place")
+    if track is None:
+        note = "Resolve imported the .srt but didn't put it on the timeline (" + "; ".join(tried) + ")"
+        if late and not clear_first and old_sets:
+            note += (". Resolve adds new captions after the ones a timeline already has, so they can only go in"
+                     " the right place once the old ones are cleared: tick \"Clear any subtitles already on each"
+                     " timeline\", or drag the .srt in by hand")
+        SUBS_PLACE_NOTES.append(note)
+        try:                                              # don't leave an empty track behind
+            for i in range(int(timeline.GetTrackCount("subtitle") or 0), 0, -1):
+                if int(timeline.GetTrackCount("subtitle") or 0) <= len(before):
+                    break
+                if not (timeline.GetItemListInTrack("subtitle", i) or []):
+                    timeline.DeleteTrack("subtitle", i)
+        except Exception:
+            pass
+        return False
+    if not track:                                         # find the track the captions are on
+        keys = {_subs_item_key(it) for it in new}
+        track = next((i for i, its in sorted(_subs_track_items(timeline).items())
+                      if its and _subs_item_key(its[0]) in keys), 0)
+    # empty tracks made on the way go, and so do this tool's tracks from earlier runs
+    replaced = 0
+    try:
+        for i in range(int(timeline.GetTrackCount("subtitle") or 0), 0, -1):
+            name = timeline.GetTrackName("subtitle", i) or ""
+            empty = not (timeline.GetItemListInTrack("subtitle", i) or [])
+            if i != track and (name.startswith(SUBS_TRACK_NAME) or ((added_track or clear_first) and empty)) \
+                    and timeline.DeleteTrack("subtitle", i):
+                replaced += 0 if empty else 1
+                if i < track:
+                    track -= 1
+    except Exception:
+        pass
+    try:
+        if track:
+            timeline.SetTrackName("subtitle", track, SUBS_TRACK_NAME + " " + _time.strftime("%H:%M"))
+    except Exception:
+        pass
+    others = [f"ST{i}" for i, its in sorted(_subs_track_items(timeline).items()) if its and i != track]
+    how = tried[-1].split(":")[0] if tried else ""
+    SUBS_PLACE_NOTES.append((f"ST{track}" if track else "a subtitle track")
+                            + (f" (placed {how})" if how and how != "asked once" else "")
+                            + (f"; replaced {replaced} earlier {SUBS_TRACK_NAME} track(s)" if replaced else "")
+                            + (f"; {', '.join(others)} already had captions and was left alone" if others else ""))
+    return True
+
+
+SUBS_MAX_VIDEOS = 6
+SUBS_NONE = "(none)"
+SUBS_LANG_FROM_NAME = "From name"
+SUBS_VO_AUTO = "Auto (HUMAN VO, then any VO track)"
+SUBS_SCRIPT_TYPES = (".pdf", ".docx", ".txt")
+SUBS_TIMEBASES = ("Timeline timecode (starts at 01:00:00)", "Start from zero")
+# How a language shows up in a timeline or script name: (Resolve's name for
+# it, codes, words).
+SUBS_NAME_LANGUAGES = (
+    ("AUTO_CAPTION_ENGLISH", {"EN", "ENG"}, {"english", "ingles"}),
+    ("AUTO_CAPTION_PORTUGUESE", {"PT", "PTBR", "BRPT", "POR", "BR"}, {"portuguese", "portugues"}),
+    ("AUTO_CAPTION_SPANISH", {"ES", "ESP"}, {"spanish", "espanol"}),
+    ("AUTO_CAPTION_FRENCH", {"FR", "FRA"}, {"french", "francais"}),
+    ("AUTO_CAPTION_GERMAN", {"DE", "GER"}, {"german", "deutsch"}),
+    ("AUTO_CAPTION_ITALIAN", {"IT", "ITA"}, {"italian", "italiano"}),
+    ("AUTO_CAPTION_DUTCH", {"NL"}, {"dutch"}),
+)
+SUBS_NAME_NOISE = {
+    "hcom", "bex", "expedia", "skyscanner", "sc", "tm", "mf", "sf", "lf", "midform",
+    "shortform", "longform", "script", "scripts", "final", "copy", "of", "the", "in",
+    "a", "and", "to", "de", "do", "da", "em", "draft", "video", "timeline", "mix",
+    "master", "edit", "vo", "srt", "subs", "approved", "locked", "pdf", "docx", "txt",
+    "en", "es", "it", "no", "v", "wip", "subtitles", "captions",
+    "short", "mid", "long", "form",
+}
+# Codes that are also everyday words ("Rio DE Janeiro", "que hacer EN Madrid").
+SUBS_CODE_WORDS = {"EN", "DE", "IT", "ES", "BR"}
+SUBS_DATE_FORMATS = ("%a %b %d %Y %H:%M:%S", "%a %b %d %H:%M:%S %Y", "%Y-%m-%d %H:%M:%S",
+                     "%Y-%m-%dT%H:%M:%S", "%d/%m/%Y %H:%M:%S", "%m/%d/%Y %H:%M:%S",
+                     "%d/%m/%Y %I:%M:%S %p", "%m/%d/%Y %I:%M:%S %p", "%d %b %Y %H:%M:%S")
+
+
+# ------------------------------------------------- names: language + matching
+def _subs_name_parts(name):
+    """(tokens, language) for a timeline name or script file name.
+    A language code counts when it sits at either end of the name
+    ("Rio de Janeiro - PT", "EN_Rio_v2"), or is in capitals in a name
+    that isn't all capitals. Codes that are also words (DE, EN, IT, ES)
+    never count from the middle of an ALL-CAPS name, so RIO_DE_JANEIRO_PT
+    is Portuguese, not German."""
+    stem = name
+    if os.path.splitext(name)[1].lower() in SUBS_SCRIPT_TYPES:
+        stem = os.path.splitext(name)[0]
+    stem = re.sub(r"([a-z\u00df-\u00ff])([A-Z])", r"\1 \2", stem)        # FortLauderdale
+    raw = [t for t in re.split(r"[^0-9A-Za-z\u00c0-\u024f]+", stem) if t]
+    mixed = any(ch.islower() for ch in stem)
+
+    def is_filler(tok):
+        low = _fold_accents(tok).lower()
+        return low.isdigit() or bool(re.fullmatch(r"v\d+", low)) or (
+            low in SUBS_NAME_NOISE and tok.upper() not in SUBS_CODE_WORDS)
+
+    core = [i for i, tok in enumerate(raw) if not is_filler(tok)]
+    edges = {core[0], core[-1]} if core else set()
+    sure, maybe, taken = None, None, set()
+    for i, tok in enumerate(raw):
+        low, up = _fold_accents(tok).lower(), tok.upper()
+        for attr, codes, words in SUBS_NAME_LANGUAGES:
+            if low in words:
+                sure, hit = sure or attr, True
+            elif up in codes and up not in SUBS_CODE_WORDS and (tok.isupper() or i in edges):
+                sure, hit = sure or attr, True
+            elif up in codes and (i in edges or (tok.isupper() and mixed)):
+                maybe, hit = maybe or attr, True
+            else:
+                continue
+            taken.add(i)
+            break
+    tokens = []
+    for i, tok in enumerate(raw):
+        low = _fold_accents(tok).lower()
+        if i in taken or low in SUBS_NAME_NOISE or low.isdigit() or re.fullmatch(r"v\d+", low) or len(low) < 2:
+            continue
+        if low not in tokens:
+            tokens.append(low)
+    return tokens, sure or maybe
+
+
+def _subs_token_likeness(a, b):
+    if a == b:
+        return 1.0
+    short, long_ = sorted((a, b), key=len)
+    if len(short) >= 4 and long_.startswith(short):
+        return 0.8
+    if SequenceMatcher(None, a, b).ratio() >= 0.8:
+        return 0.7
+    common = len(os.path.commonprefix([a, b]))
+    if common >= 3 and common >= len(short) - 1:
+        return 0.5                         # "neis" ~ "neighborhoods"
+    return 0.0
+
+
+SUBS_SCRIPT_FOLDERS = {}    # script path -> the folder names it was found under ("Seattle / Best Views and Photo Spots")
+
+
+def match_score(script_name, timeline_name):
+    """Roughly 0..1 for how well a script fits a timeline name (a little
+    over 1 when the languages agree too), or -1 when the two names state
+    different languages. The file name is what has to fit. The folders the
+    script was found in ("Seattle / What to Do for a Day") can only help:
+    they vouch for words in the timeline name that the file name lacks,
+    and stand in when the file is just called "script.pdf"."""
+    s_tok, s_lang = _subs_name_parts(os.path.basename(script_name))
+    f_tok, f_lang = _subs_name_parts(SUBS_SCRIPT_FOLDERS.get(script_name, ""))
+    t_tok, t_lang = _subs_name_parts(timeline_name)
+    s_lang = s_lang or f_lang                # scripts kept in an "EN" or "PT" folder
+    s_tok = s_tok or f_tok
+    if s_lang and t_lang and s_lang != t_lang:
+        return -1.0
+    if not s_tok or not t_tok:
+        return 0.0
+
+    def initials(x, ys):
+        """'nyc' against ... new, york, city ..."""
+        return len(x) >= 2 and any("".join(y[0] for y in ys[i:i + len(x)]) == x for i in range(len(ys) - len(x) + 1))
+
+    def like(x, ys):
+        best = max(_subs_token_likeness(x, y) for y in ys)
+        return max(best, 0.8) if initials(x, ys) else best
+
+    def cover(xs, ys):
+        total = sum(min(len(x), 8) for x in xs)
+        return sum(min(len(x), 8) * like(x, ys) for x in xs) / total
+
+    s_all = s_tok + [f for f in f_tok if f not in s_tok]
+    score = (cover(s_tok, t_tok) + cover(t_tok, s_all)) / 2
+    # Both names lead with the place (HCOM-SEATTLE-..., "... - Tokyo - ...").
+    # When each leads with a word the other doesn't have anywhere, they are
+    # the same video for two different cities, however alike the rest is.
+    def short_for(x, ys):
+        """'edi' against edinburgh; 'ftl' against fort, lauderdale: its
+        letters in order inside one word, or split over two words with the
+        second part starting on the second word's first letter."""
+        if not 2 <= len(x) <= 5:
+            return False
+
+        def inside(part, word):
+            rest = iter(word)
+            return part[0] == word[0] and all(ch in rest for ch in part)
+
+        for i, y in enumerate(ys):
+            if inside(x, y):
+                return True
+            if i + 1 < len(ys) and any(inside(x[:k], y) and inside(x[k:], ys[i + 1]) for k in range(1, len(x))):
+                return True
+        return False
+
+    # timeline names get shortened (FTL, EDI), script names don't, so the
+    # short-form test only runs one way
+    clash = len(s_tok[0]) >= 3 and len(t_tok[0]) >= 2 and like(s_tok[0], t_tok) < 0.5 \
+        and like(t_tok[0], s_all) < 0.5 and not short_for(t_tok[0], s_all)
+    if s_lang and t_lang:
+        score += 0.15                      # both say PT: the surest kind of match
+    elif t_lang == "AUTO_CAPTION_ENGLISH":
+        pass                               # a script with no tag is the English original
+    elif s_lang or t_lang:
+        score -= 0.05                      # only one names a language: fine, but second choice
+    if clash:
+        return score * 0.3
+    if score >= 0.34 and re.search(r"(?<![0-9A-Za-z])MASTER(?![0-9A-Za-z])", timeline_name, re.I):
+        score += 0.1                       # the master is the one that gets subtitled
+    return score
+
+
+def auto_assign(rows, scripts, timeline_names):
+    """Fill the queue. rows: [{"timeline", "script", "lang"}] (blank = "").
+    1. A row that already has a timeline gets the best unused script.
+    2. Scripts still unused go to their best unused timeline, in free rows.
+    Returns the scripts that found no home."""
+    used_scripts = {r["script"] for r in rows if r["script"]}
+    used_timelines = {r["timeline"] for r in rows if r["timeline"]}
+
+    def changed(path):
+        try:
+            return os.path.getmtime(path)
+        except Exception:
+            return 0.0
+
+    pairs = sorted(((round(match_score(s, r["timeline"]), 3), changed(s), i, s)
+                    for i, r in enumerate(rows) if r["timeline"] and not r["script"]
+                    for s in scripts if s not in used_scripts), reverse=True)
+    for score, _when, i, s in pairs:
+        if score >= 0.34 and not rows[i]["script"] and s not in used_scripts:
+            rows[i]["script"] = s
+            used_scripts.add(s)
+
+    free = [s for s in scripts if s not in used_scripts]
+    pairs = sorted(((round(match_score(s, t), 3), -timeline_names.index(t), changed(s), s, t)
+                    for s in free for t in timeline_names if t not in used_timelines),
+                   reverse=True)
+    for score, _order, _when, s, t in pairs:
+        if score < 0.34 or s in used_scripts or t in used_timelines:
+            continue
+        row = next((r for r in rows if not r["timeline"] and not r["script"]), None)
+        if row is None:
+            break
+        row["timeline"], row["script"] = t, s
+        used_scripts.add(s)
+        used_timelines.add(t)
+    return [s for s in scripts if s not in used_scripts]
+
+
+def _subs_parse_date(text):
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        return None
+    tries = [text, re.sub(r"^[A-Za-z]{3,9},? ", "", text)]        # with and without "Mon "
+    tries += [re.sub(r"(\.\d+)?( ?[+-]\d\d:?\d\d| ?Z| [A-Z]{2,5})$", "", t) for t in list(tries)]
+    for candidate in tries:
+        for fmt in SUBS_DATE_FORMATS:
+            try:
+                return _time.mktime(_time.strptime(candidate, fmt))
+            except Exception:
+                continue
+    return None
+
+
+def _subs_modified(item):
+    """(seconds, raw) for a media pool item's last-modified time."""
+    raw = ""
+    for key in ("Date Modified", "Modified Date", "Date Created", "Date Added"):
+        try:
+            raw = item.GetClipProperty(key) or ""
+        except Exception:
+            raw = ""
+        if isinstance(raw, dict):
+            raw = raw.get(key, "")
+        stamp = _subs_parse_date(raw)
+        if stamp is not None:
+            return stamp, raw
+    try:
+        props = item.GetClipProperty() or {}
+        for key, value in props.items():
+            if "modif" in str(key).lower():
+                return _subs_parse_date(value), value
+    except Exception:
+        pass
+    return None, raw
+
+
+def timelines_recent_first(project, media_pool, tell=None):
+    """(timeline names, most recently modified first; whether dates were
+    found). Timelines Resolve gives no date for go after the dated ones,
+    newest-made first. tell(text) gets one line saying what Resolve
+    answered when no date could be read at all."""
+    by_name, samples = {}, []
+
+    def walk(folder):
+        for clip in folder.GetClipList() or []:
+            try:
+                if "timeline" in str(clip.GetClipProperty("Type") or "").lower():
+                    by_name[clip.GetName()] = clip
+            except Exception:
+                pass
+        for sub in folder.GetSubFolderList() or []:
+            walk(sub)
+
+    entries = []
+    for i in range(1, int(project.GetTimelineCount()) + 1):
+        tl = project.GetTimelineByIndex(i)
+        if not tl:
+            continue
+        stamp = None
+        try:
+            stamp, raw = _subs_modified(tl.GetMediaPoolItem())
+            samples.append(f"timeline item: {raw!r}")
+        except Exception as exc:
+            samples.append(f"GetMediaPoolItem failed: {exc}")
+        entries.append([tl.GetName(), stamp, i])
+    if any(e[1] is None for e in entries):
+        try:
+            walk(media_pool.GetRootFolder())
+        except Exception as exc:
+            samples.append(f"media pool walk failed: {exc}")
+        for e in entries:
+            if e[1] is None and e[0] in by_name:
+                e[1], raw = _subs_modified(by_name[e[0]])
+                samples.append(f"media pool item: {raw!r}")
+        if not by_name:
+            samples.append("no Type=Timeline items found in the media pool")
+    dated = any(e[1] is not None for e in entries)
+    entries.sort(key=lambda e: (0, -e[1]) if e[1] is not None else (1, -e[2]))
+    if not dated and tell:
+        seen = []
+        for s in samples:
+            if s not in seen:
+                seen.append(s)
+        tell("Resolve's answers for the modified date: " + "; ".join(seen[:3]))
+    return [e[0] for e in entries], dated
+
+
+def guess_vo_track(timeline):
+    """The audio track holding the finished VO: HUMAN VO first, then any
+    other VO / voice track, TEMP VO last. Empty tracks never win."""
+    best = None
+    for i in range(1, int(timeline.GetTrackCount("audio") or 0) + 1):
+        name = (timeline.GetTrackName("audio", i) or "").lower()
+        if not (timeline.GetItemListInTrack("audio", i) or []):
+            continue
+        if "human" in name and "vo" in name:
+            rank = 0
+        elif re.search(r"\bvo\b|voice|narrat", name) and "temp" not in name:
+            rank = 1
+        elif re.search(r"\bvo\b|voice", name):
+            rank = 2
+        else:
+            continue
+        if best is None or rank < best[0]:
+            best = (rank, i)
+    return best[1] if best else None
+
+
+# -------------------------------------------------------------- script picker
+def choose_script_files():
+    """Pick several scripts at once. Resolve's own file box only takes one
+    file, so on a Mac this uses the system's multi-select picker and falls
+    back to Resolve's single-file box if that isn't available."""
+    try:
+        done = subprocess.run(
+            ["/usr/bin/osascript", "-e", "activate",
+             "-e", 'set picked to choose file with prompt "Choose the scripts (hold Cmd to pick several)"'
+                   ' of type {"com.adobe.pdf", "org.openxmlformats.wordprocessingml.document",'
+                   ' "public.plain-text", "pdf", "docx", "txt"} with multiple selections allowed',
+             "-e", 'set out to ""',
+             "-e", "repeat with f in picked",
+             "-e", "set out to out & POSIX path of f & linefeed",
+             "-e", "end repeat",
+             "-e", "return out"],
+            capture_output=True)
+        out, err = _subs_utf8(done.stdout), _subs_utf8(done.stderr)
+        if done.returncode == 0:
+            return [l.strip() for l in out.split("\n") if l.strip()]
+        if "-128" in err or "cancel" in err.lower():
+            return []
+    except Exception:
+        pass
+    try:
+        path = fusion.RequestFile()
+        return [str(path)] if path else []
+    except Exception:
+        return []
+
+
+def scripts_in_folder(folder):
+    """Every .pdf / .docx / .txt under this folder, subfolders included.
+    Remembers which folders each one sits in, for matching. Hidden files
+    and folders, and Word's ~$ lock files, are skipped."""
+    found = []
+    root = os.path.normpath(str(folder))
+    try:
+        for here, dirs, files in os.walk(root):
+            depth = os.path.relpath(here, root).count(os.sep) + (0 if here == root else 1)
+            dirs[:] = sorted(d for d in dirs if not d.startswith((".", "__"))) if depth < 6 else []
+            for f in sorted(files):
+                if f.startswith((".", "~")) or os.path.splitext(f)[1].lower() not in SUBS_SCRIPT_TYPES:
+                    continue
+                path = os.path.join(here, f)
+                rel = os.path.relpath(here, root)
+                parts = [os.path.basename(root)] + ([] if rel == "." else rel.split(os.sep))
+                SUBS_SCRIPT_FOLDERS[path] = " / ".join(parts)
+                found.append(path)
+                if len(found) >= 2000:
+                    return found
+    except Exception:
+        pass
+    return found
+
+
+def script_labels(scripts):
+    """What each script is called in the dropdowns: its file name, with
+    its folder in front when two files share a name."""
+    names = [os.path.basename(s) for s in scripts]
+    labels = []
+    for s, name in zip(scripts, names):
+        label = name
+        if names.count(name) > 1:
+            label = os.path.basename(os.path.dirname(s)) + " / " + name
+        n = 2
+        while label in labels:
+            label = f"{name} ({n})"
+            n += 1
+        labels.append(label)
+    return labels
+
+
+# --------------------------------------------------------------------- dialog
+def subtitles_dialog(timeline_names, state, note=""):
+    """One pass of the queue dialog. UIManager can't refill a dropdown that
+    is already on screen, so adding scripts closes this pass and the caller
+    opens a fresh one with the new list.
+    Returns ("run" | "add" | "folder" | "clear" | "match" | "cancel", state)."""
+    dlg_disp = bmd.UIDispatcher(ui)
+    result = {"action": "cancel"}
+    scripts = state["scripts"]
+    labels = dict(zip(script_labels(scripts), scripts))
+
+    row_widgets = []
+    for i in range(SUBS_MAX_VIDEOS):
+        row_widgets.append(ui.HGroup({"Spacing": 6, "Weight": 0}, [
+            ui.Label({"Text": str(i + 1), "Weight": 0.04}),
+            ui.ComboBox({"ID": f"SubsTL_{i}", "Weight": 0.40}),
+            ui.ComboBox({"ID": f"SubsSC_{i}", "Weight": 0.36}),
+            ui.ComboBox({"ID": f"SubsLG_{i}", "Weight": 0.20}),
+        ]))
+
+    dlg = dlg_disp.AddWindow(
+        {"ID": "SubsDlg", "WindowTitle": "Script to Subtitles",
+         "Geometry": [160, 120, 980, 640], "StyleSheet": PANEL_QSS},
+        [ui.VGroup({"Spacing": 8}, [
+            ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                ui.Button({"ID": "BtnSubsAdd", "Text": "Add scripts..."}),
+                ui.Button({"ID": "BtnSubsFolder", "Text": "Add a folder + subfolders..."}),
+                ui.Button({"ID": "BtnSubsClear", "Text": "Clear"}),
+                ui.Button({"ID": "BtnSubsMatch", "Text": "Match scripts to timelines"}),
+            ]),
+            ui.Label({"Text": f"{len(scripts)} script(s) loaded." if scripts else
+                              "No scripts loaded yet. Add the city's script folder (subfolders are searched),"
+                              " then check the matches below.",
+                      "Weight": 0}),
+            ui.HGroup({"Spacing": 6, "Weight": 0}, [
+                ui.Label({"Text": "", "Weight": 0.04}),
+                ui.Label({"Text": "Timeline (most recently changed first)" if state.get("dated", True)
+                          else "Timeline (newest created first)", "Weight": 0.40}),
+                ui.Label({"Text": "Script", "Weight": 0.36}),
+                ui.Label({"Text": "Language", "Weight": 0.20}),
+            ]),
+        ] + row_widgets + [
+            ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                ui.Label({"Text": "Voice over track", "Weight": 0.2}),
+                ui.ComboBox({"ID": "SubsVO", "Weight": 0.3}),
+                ui.Label({"Text": "Times in the .srt", "Weight": 0.15}),
+                ui.ComboBox({"ID": "SubsTime", "Weight": 0.35}),
+            ]),
+            ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                ui.Label({"Text": "Caption lines", "Weight": 0.2}),
+                ui.ComboBox({"ID": "SubsShape", "Weight": 0.3}),
+                ui.Label({"Text": "Longest line when on two lines", "Weight": 0.3}),
+                ui.ComboBox({"ID": "SubsWidth", "Weight": 0.2}),
+            ]),
+            ui.Label({"Text": "Save the .srt files in (blank = next to each script)", "Weight": 0}),
+            ui.HGroup({"Spacing": 6, "Weight": 0}, [
+                ui.LineEdit({"ID": "SubsDest", "Text": state.get("dest", ""), "PlaceholderText": "Folder"}),
+                ui.Button({"ID": "BtnSubsDest", "Text": "Browse", "Weight": 0})]),
+            ui.CheckBox({"ID": "SubsPlace", "Text": "Also put the captions on each timeline",
+                         "Checked": state.get("place", True)}),
+            ui.CheckBox({"ID": "SubsClear", "Text": "Clear any subtitles already on each timeline (all subtitle tracks)",
+                         "Checked": state.get("clear", True)}),
+            ui.Label({"ID": "SubsWarn", "Text": note, "WordWrap": True}),
+            ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                ui.Button({"ID": "BtnSubsCancel", "Text": "Cancel"}),
+                ui.Button({"ID": "BtnSubsRun", "Text": "Make subtitles"})]),
+        ])])
+    ditems = dlg.GetItems()
+    for i, row in enumerate(state["rows"]):
+        tl, sc, lg = ditems[f"SubsTL_{i}"], ditems[f"SubsSC_{i}"], ditems[f"SubsLG_{i}"]
+        tl.AddItem(SUBS_NONE)
+        for name in timeline_names:
+            tl.AddItem(name)
+        if row["timeline"] in timeline_names:
+            tl.CurrentIndex = timeline_names.index(row["timeline"]) + 1
+        sc.AddItem(SUBS_NONE)
+        for label in labels:
+            sc.AddItem(label)
+        if row["script"] in scripts:
+            sc.CurrentIndex = scripts.index(row["script"]) + 1
+        lg.AddItem(SUBS_LANG_FROM_NAME)
+        for label, _attr in SUBS_LANGUAGES:
+            lg.AddItem(label)
+        lang_labels = [SUBS_LANG_FROM_NAME] + [l for l, _a in SUBS_LANGUAGES]
+        if row.get("lang") in lang_labels:
+            lg.CurrentIndex = lang_labels.index(row["lang"])
+    ditems["SubsVO"].AddItem(SUBS_VO_AUTO)
+    for n in range(1, 17):
+        ditems["SubsVO"].AddItem(f"A{n}")
+    ditems["SubsVO"].CurrentIndex = int(state.get("vo", 0))
+    for n in SUBS_LINE_OPTIONS:
+        ditems["SubsWidth"].AddItem(str(n))
+    ditems["SubsWidth"].CurrentIndex = SUBS_LINE_OPTIONS.index(state.get("width", SUBS_LINE_DEFAULT))
+    for label in SUBS_TIMEBASES:
+        ditems["SubsTime"].AddItem(label)
+    ditems["SubsTime"].CurrentIndex = 1 if state.get("zero") else 0
+    for label in SUBS_SHAPES:
+        ditems["SubsShape"].AddItem(label)
+    ditems["SubsShape"].CurrentIndex = min(len(SUBS_SHAPES) - 1, max(0, int(state.get("shape", 0) or 0)))
+
+    def read():
+        rows = []
+        for i in range(SUBS_MAX_VIDEOS):
+            tl = ditems[f"SubsTL_{i}"].CurrentText or SUBS_NONE
+            sc = ditems[f"SubsSC_{i}"].CurrentText or SUBS_NONE
+            rows.append({"timeline": "" if tl == SUBS_NONE else tl,
+                         "script": labels.get(sc, ""),
+                         "lang": ditems[f"SubsLG_{i}"].CurrentText or SUBS_LANG_FROM_NAME})
+        return {"scripts": scripts, "rows": rows, "dated": state.get("dated", True),
+                "vo": int(ditems["SubsVO"].CurrentIndex),
+                "width": int(ditems["SubsWidth"].CurrentText or SUBS_LINE_DEFAULT),
+                "zero": int(ditems["SubsTime"].CurrentIndex) == 1,
+                "shape": int(ditems["SubsShape"].CurrentIndex or 0),
+                "dest": (ditems["SubsDest"].Text or "").strip(),
+                "place": bool(ditems["SubsPlace"].Checked),
+                "clear": bool(ditems["SubsClear"].Checked)}
+
+    def leave(action):
+        def handler(_ev):
+            result["action"] = action
+            result["state"] = read()
+            dlg_disp.ExitLoop()
+        return handler
+
+    def on_run(_ev):
+        s = read()
+        used = [r for r in s["rows"] if r["timeline"] or r["script"]]
+        if not used:
+            ditems["SubsWarn"].Text = "Pick at least one timeline and its script."
+            return
+        if any(not r["timeline"] or not r["script"] for r in used):
+            ditems["SubsWarn"].Text = "Every row in use needs both a timeline and a script."
+            return
+        names = [r["timeline"] for r in used]
+        if len(set(names)) != len(names):
+            ditems["SubsWarn"].Text = "The same timeline is picked twice."
+            return
+        result["action"], result["state"] = "run", s
+        dlg_disp.ExitLoop()
+
+    def on_dest(_ev):
+        try:
+            path = fusion.RequestDir()
+            if path:
+                ditems["SubsDest"].Text = str(path)
+        except Exception:
+            ditems["SubsWarn"].Text = "Folder browser unavailable -- paste the path."
+
+    def on_cancel(_ev):
+        dlg_disp.ExitLoop()
+
+    dlg.On.BtnSubsAdd.Clicked = guard(leave("add"))
+    dlg.On.BtnSubsFolder.Clicked = guard(leave("folder"))
+    dlg.On.BtnSubsClear.Clicked = guard(leave("clear"))
+    dlg.On.BtnSubsMatch.Clicked = guard(leave("match"))
+    dlg.On.BtnSubsDest.Clicked = guard(on_dest)
+    dlg.On.BtnSubsRun.Clicked = guard(on_run)
+    dlg.On.BtnSubsCancel.Clicked = on_cancel
+    dlg.On.SubsDlg.Close = on_cancel
+    hold_log_widget()
+    dlg.Show()
+    run_loop_resilient(dlg_disp, "subtitles dialog")
+    dlg.Hide()
+    release_log_widget()
+    return result["action"], result.get("state", state)
+
+
+def _subs_blank_rows():
+    return [{"timeline": "", "script": "", "lang": SUBS_LANG_FROM_NAME} for _ in range(SUBS_MAX_VIDEOS)]
+
+
+def ask_subtitles(project, media_pool, pick_files=None, pick_folder=None, dialog=None):
+    """The dialog loop. Returns the final state, or None if cancelled."""
+    pick_files = pick_files or choose_script_files
+    pick_folder = pick_folder or (lambda: fusion.RequestDir())
+    dialog = dialog or subtitles_dialog
+    names, dated = timelines_recent_first(project, media_pool, tell=lambda text: log("  (" + text + ")"))
+    if not names:
+        log("No timelines in this project.")
+        return None
+    if not dated:
+        log("  (Resolve didn't give modified dates for the timelines, so they're"
+            " listed newest-created first instead.)")
+    SUBS_SCRIPT_FOLDERS.clear()
+    state = {"scripts": [], "rows": _subs_blank_rows(), "vo": 0, "dated": dated,
+             "width": SUBS_LINE_DEFAULT, "shape": 0, "zero": False, "dest": "", "place": True,
+             "clear": True}
+    note = ""
+    while True:
+        action, state = dialog(names, state, note)
+        note = ""
+        if action == "run":
+            return state
+        if action == "cancel":
+            return None
+        if action == "clear":
+            state["scripts"], state["rows"] = [], _subs_blank_rows()
+            SUBS_SCRIPT_FOLDERS.clear()
+            continue
+        found = ""
+        if action in ("add", "folder"):
+            if action == "add":
+                new = pick_files() or []
+            else:
+                folder = pick_folder()
+                new = scripts_in_folder(str(folder)) if folder else []
+                if folder:
+                    where = os.path.basename(os.path.normpath(str(folder)))
+                    places = {os.path.dirname(p) for p in new}
+                    found = (f"Found {len(new)} script(s) in '{where}'"
+                             + (f" across {len(places)} folder(s)" if len(places) > 1 else "") + ". ")
+            new = [p for p in new if os.path.splitext(p)[1].lower() in SUBS_SCRIPT_TYPES]
+            have, added = {os.path.normpath(p) for p in state["scripts"]}, []
+            for p in new:
+                if os.path.normpath(p) not in have:
+                    have.add(os.path.normpath(p))
+                    added.append(p)
+            state["scripts"] = state["scripts"] + added
+            if not added:
+                note = found + "No new .pdf, .docx or .txt scripts were added."
+                continue
+        if action == "match":
+            for row in state["rows"]:
+                row["script"] = ""
+        left = auto_assign(state["rows"], state["scripts"], names)
+        note = found
+        if left:
+            listed = ", ".join(os.path.basename(s) for s in left[:4]) + ("..." if len(left) > 4 else "")
+            if all(r["timeline"] and r["script"] for r in state["rows"]):
+                note += (f"All {SUBS_MAX_VIDEOS} rows are full. {len(left)} script(s) are left"
+                         f" for the next run: {listed}")
+            else:
+                note += (f"{len(left)} script(s) have no timeline in this project that fits by name"
+                         f" -- pick by hand if needed: {listed}")
+
+
+# ------------------------------------------------------------------- the work
+def timeline_start_seconds(timeline, fps):
+    """What the first frame of the timeline is called, in seconds: 3600.0
+    for a 01:00:00:00 start. Read off the start timecode itself, because
+    start frame / frame rate lands 3.6 s past the hour on a 29.97 or
+    23.976 timeline that isn't drop-frame."""
+    try:
+        m = re.fullmatch(r"\s*(\d+):(\d+):(\d+)[:;.](\d+)\s*", str(timeline.GetStartTimecode() or ""))
+        if m:
+            h, mi, s, f = (int(x) for x in m.groups())
+            return h * 3600 + mi * 60 + s + f / max(1.0, float(round(fps)))
+    except Exception:
+        pass
+    return int(timeline.GetStartFrame() or 0) / fps
+
+
+def make_subtitles_for(project, media_pool, timeline, script, lang_label, state, listen=None):
+    """One video. Returns a result row; never raises."""
+    listen = listen or listen_to_track
+    name = timeline.GetName()
+    out = {"timeline": name, "script": os.path.basename(script), "ok": False, "skipped": []}
+    try:
+        lines = read_script_text(script)
+    except ImportError:
+        out["why"] = "python-docx isn't installed in Resolve's Python -- use the PDF of the script"
+        return out
+    except Exception as exc:
+        out["why"] = f"couldn't read the script ({exc})"
+        return out
+    if not lines:
+        out["why"] = "no text found in the script (a scanned PDF?)"
+        return out
+    track = int(state.get("vo", 0)) or guess_vo_track(timeline)
+    if not track or track > int(timeline.GetTrackCount("audio") or 0):
+        out["why"] = "couldn't find a VO track with audio on it -- pick the track number"
+        return out
+    out["track"] = f"A{track} {timeline.GetTrackName('audio', track) or ''}".strip()
+    lang = dict(SUBS_LANGUAGES).get(lang_label)
+    if not lang:
+        lang = _subs_name_parts(name)[1] or _subs_name_parts(os.path.basename(script))[1] or "AUTO_CAPTION_AUTO"
+    out["language"] = next((l for l, a in SUBS_LANGUAGES if a == lang), "Auto detect")
+    try:
+        opened = open_timeline(project, timeline, sleep=state.get("sleep"))
+        if opened is None:
+            out["why"] = "Resolve wouldn't switch to this timeline"
+            return out
+        timeline = opened
+        del SUBS_LISTEN_NOTES[:]
+        out["tracks_before"] = subtitle_tracks_brief(timeline)
+        heard = listen(timeline, track, lang)
+    except Exception as exc:
+        out["why"] = f"Resolve's transcription failed ({exc})"
+        return out
+    notes = [n for n in SUBS_LISTEN_NOTES if n != "mix"]
+    out["from_mix"] = "mix" in SUBS_LISTEN_NOTES
+    if heard is None:
+        out["why"] = "Resolve wouldn't start the transcription (it needs Resolve Studio)"
+        out["notes"] = notes
+        return out
+    if not heard:
+        out["why"] = f"Resolve made no captions from {out['track']}, or from the whole timeline"
+        out["notes"] = notes
+        return out
+    fps = timeline_timing(timeline)["fps"]
+    single, two = _subs_shape(state)
+    caps, info = script_to_captions(lines, heard, state["width"], fps, single, two)
+    if not caps:
+        out["why"] = "nothing in the script matched what was said -- is it the right script?"
+        return out
+    coverage = info["matched"] / max(1, info["heard_words"])
+    try:
+        dest = os.path.expanduser(state.get("dest") or "") or os.path.dirname(script)
+        os.makedirs(dest, exist_ok=True)
+        out["srt"] = os.path.join(dest, f"{_stems_safe_name(name) or 'subtitles'}.srt")
+        offset = 0.0 if state.get("zero") else timeline_start_seconds(timeline, fps)
+        with open(out["srt"], "w", encoding="utf-8") as fh:
+            fh.write(captions_to_srt(caps, offset))
+    except Exception as exc:
+        out["why"] = f"couldn't write the .srt ({exc})"
+        return out
+    timing = timeline_timing(timeline)
+    out["timing"] = (f"{timing['label']} fps, "
+                     + {True: "drop-frame", False: "not drop-frame", None: "drop-frame unknown"}[timing["drop"]]
+                     + (f", starts {timing['start']}" if timing["start"] else "")
+                     + f"; first caption at {_subs_stamp(caps[0]['start'] + offset)}")
+    out.update(ok=True, captions=len(caps), coverage=coverage, skipped=info["skipped"],
+               unscripted=info["unscripted"], holes=info.get("holes", []), caps=caps, placed=None,
+               lines=len(lines), two_up=info.get("two_up", False), versions=info.get("versions", 0))
+    if state.get("clear") and not state.get("place"):
+        # Nothing is going on the timeline, but the old subtitles were asked
+        # to go: do it now that the new captions exist as a file.
+        try:
+            n_tracks, n_caps, left, _keep = clear_subtitle_tracks(timeline)
+            if n_caps or left:
+                out["cleared"] = (f"{n_caps} caption(s) on {n_tracks} subtitle track(s)"
+                                  + (f"; {left} wouldn't delete" if left else ""))
+        except Exception as exc:
+            out["cleared"] = f"couldn't clear them ({exc})"
+    if state.get("place"):
+        # Resolve lays an imported .srt out from its own zero, so the copy
+        # that goes on the timeline always counts from zero. It also adds
+        # captions after the ones a timeline already has, so with "clear"
+        # ticked the old ones go first. If the new ones then don't land,
+        # the old ones are written out as .srt files beside the new one.
+        place_path = out["srt"]
+        was_there = []
+        try:
+            if state.get("clear"):
+                was_there = subtitles_on_timeline(timeline, fps)
+        except Exception:
+            pass
+        try:
+            if offset:
+                folder = os.path.join(tempfile.gettempdir(), "infinite_forms_subtitles")
+                os.makedirs(folder, exist_ok=True)
+                place_path = os.path.join(folder, os.path.basename(out["srt"]))
+                with open(place_path, "w", encoding="utf-8") as fh:
+                    fh.write(captions_to_srt(caps))
+            first = int(timeline.GetStartFrame()) + int(round(caps[0]["start"] * fps))
+            out["placed"] = place_srt_on_timeline(media_pool, timeline, place_path, sleep=state.get("sleep"), project=project,
+                                                  first_frame=first, count=len(caps), clear_first=bool(state.get("clear")))
+            out["place_note"] = "; ".join(SUBS_PLACE_NOTES)
+            if SUBS_PLACE_CLEARED:
+                out["cleared"] = SUBS_PLACE_CLEARED[0]
+        except Exception as exc:
+            out["placed"] = False
+            out["place_note"] = f"stopped ({exc})"
+        if not out["placed"] and was_there and SUBS_PLACE_CLEARED:
+            saved = []
+            for i, _name, old_caps in was_there:
+                try:
+                    path = os.path.splitext(out["srt"])[0] + f" - subtitles before (ST{i}).srt"
+                    with open(path, "w", encoding="utf-8") as fh:
+                        fh.write(captions_to_srt(old_caps, offset))
+                    saved.append(os.path.basename(path))
+                except Exception:
+                    pass
+            out["kept"] = saved
+    out["tracks_after"] = subtitle_tracks_brief(timeline)
+    out["listen_notes"] = [n for n in SUBS_LISTEN_NOTES if n != "mix"]
+    return out
+
+
+def subtitles_report(results):
+    done = [r for r in results if r["ok"]]
+    header = [f"{len(done)} of {len(results)} video(s) subtitled."]
+    if any(r.get("placed") is False for r in done):
+        header.append("Some captions couldn't be placed on their timeline -- drag the .srt in"
+                      " from the Media Pool (bin \"Script to Subtitles\").")
+    if any(r.get("holes") for r in done):
+        header.append("Some VO isn't in its script, so it has no captions. The spots are listed below.")
+    low = [r["timeline"] for r in done if r["coverage"] < 0.8]
+    if low:
+        header.append("Check these, the script and the VO differ a lot: " + ", ".join(low))
+    body = []
+    for r in results:
+        body.append(r["timeline"])
+        body.append(f"     script: {r['script']}" + (f" ({r['lines']} lines read)" if r.get("lines") else ""))
+        if not r["ok"]:
+            body.append(f"     FAILED: {r['why']}")
+            body.extend(f"          {n}" for n in r.get("notes", []))
+            body.append("")
+            continue
+        body.append(f"     {r['captions']} captions from {r['track']} ({r['language']}),"
+                    f" {r['coverage']:.0%} of the VO matched the script"
+                    + (f", {r['unscripted']} spoken word(s) not in the script" if r["unscripted"] else ""))
+        if r.get("timing"):
+            body.append(f"     timeline: {r['timing']}")
+        body.append(f"     {r['srt']}"
+                    + ("   [on the timeline]" if r.get("placed") else ""))
+        if r.get("placed"):
+            body.append(f"     captions are on subtitle track {r.get('place_note') or '(new)'}")
+        elif r.get("placed") is False:
+            body.append(f"     NOT put on the timeline: {r.get('place_note') or 'Resolve gave no reason'}")
+        if r.get("cleared"):
+            body.append(f"     cleared the subtitles that were already there: {r['cleared']}")
+        if r.get("kept"):
+            body.append("     the cleared subtitles are saved beside the new .srt: " + ", ".join(r["kept"]))
+        if r.get("tracks_before") is not None:
+            body.append(f"     subtitle tracks before: {r['tracks_before']}")
+            body.append(f"     subtitle tracks after:  {r.get('tracks_after', '?')}")
+        for n in r.get("listen_notes", []):
+            body.append(f"     listening: {n}")
+        if r["skipped"]:
+            body.append(f"     left out as not spoken: {len(r['skipped'])} line(s)")
+        if r.get("from_mix"):
+            body.append(f"     nothing came from {r['track']} on its own, so this was timed from the whole")
+            body.append("     timeline as it plays (music and all). Worth a closer check.")
+        if r.get("versions"):
+            body.append("     this script has the VO text in it more than once (drafts side by side, or notes")
+            body.append(f"     quoting it). The captions use the version that was voiced; {r['versions']} line(s) of")
+            body.append("     the others were set aside.")
+        if r.get("two_up"):
+            body.append("     this script has two languages side by side and the PDF came through reading")
+            body.append("     straight across both. The other language was taken out; check for stray words.")
+        for start, end, text in r.get("holes", []):
+            body.append(f"     NO CAPTION {_subs_stamp(start)[3:8]} to {_subs_stamp(end)[3:8]}: the VO says"
+                        f" \"{text[:70]}\" but the script doesn't")
+        body.append("")
+    if len(done) == 1:
+        r = done[0]
+        if r["skipped"]:
+            body.append("Left out as not spoken -- check nothing here is VO:")
+            body.extend(f"     {s[:90]}" for s in r["skipped"][:40])
+            body.append("")
+        body.append("Captions:")
+        body.extend(f"{_subs_stamp(c['start'])[:-4]}  " + "  /  ".join(c["lines"]) for c in r["caps"])
+    return header, body
+
+
+def on_script_to_subtitles(ev):
+    project, timeline, media_pool = get_context()
+    if not project:
+        log("No project open.")
+        return
+    state = ask_subtitles(project, media_pool)
+    if not state:
+        log("Script to Subtitles cancelled.")
+        return
+    by_name = {}
+    for i in range(1, int(project.GetTimelineCount()) + 1):
+        tl = project.GetTimelineByIndex(i)
+        if tl:
+            by_name[tl.GetName()] = tl
+    queue = [r for r in state["rows"] if r["timeline"] and r["script"]]
+    log(f"Script to Subtitles -- {len(queue)} video(s) queued. Resolve transcribes each"
+        f" VO in turn; allow a minute or two per video.")
+    shape = min(len(SUBS_SHAPES) - 1, max(0, int(state.get("shape", 0) or 0)))
+    log(f"  Caption lines: {SUBS_SHAPES[shape].lower()}"
+        + (f" (two-line captions up to {state['width']} a line)" if shape != 1 else "") + ".")
+    results = []
+    try:
+        for n, row in enumerate(queue, 1):
+            tl = by_name.get(row["timeline"])
+            if not tl:
+                results.append({"timeline": row["timeline"], "script": os.path.basename(row["script"]),
+                                "ok": False, "why": "timeline not found", "skipped": []})
+                continue
+            log(f"  {n}/{len(queue)}  {row['timeline']}")
+            r = make_subtitles_for(project, media_pool, tl, row["script"], row["lang"], state)
+            results.append(r)
+            log("       " + (f"{r['captions']} captions -> {r['srt']}" if r["ok"] else f"FAILED: {r['why']}"))
+    finally:
+        if timeline:
+            try:
+                project.SetCurrentTimeline(timeline)
+            except Exception:
+                pass
+    subtitles_finish_run(media_pool)
+    header, body = subtitles_report(results)
+    for line in header:
+        log("  " + line)
+    report_dialog("Script to Subtitles", header, body)
+
+
 def sort_dialog(project, media_pool):
     """Blocking dialog: shoot-notes docx, destination folder, preview
     toggle. Returns dict or None."""
@@ -7811,12 +10404,18 @@ def on_close(ev):
 
 
 try:
+    check_for_earlier_copy()
     check_for_update()
     build_main_panel()
     print("[Infinite Forms] showing panel")
     # After the panel exists, so the dialog has a window to sit in front of
     # and its nested dispatcher is not the only thing on screen.
-    show_startup_update_notice()
+    _panel_busy(True)
+    try:
+        show_startup_update_notice()
+    finally:
+        _LOG_WIDGET_HOLD["depth"] = 0
+        _panel_busy(False)
     run_loop_resilient(disp, "main panel")
     try:
         win.Hide()
