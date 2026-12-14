@@ -19,7 +19,7 @@ Requires DaVinci Resolve Studio -- the UIManager used here isn't available
 in the free version.
 """
 
-BUILD_TAG = "2026-12-07.15"
+BUILD_TAG = "2026-12-14.1"
 print(f"[Infinite Forms] script starting -- build {BUILD_TAG}")
 
 # --- Auto-update -------------------------------------------------------
@@ -388,6 +388,7 @@ def build_main_panel():
                             ui.Button({"ID": "BtnAudioSync", "Text": "Replace Camera Audio"}),
                             ui.Button({"ID": "BtnSubtitles", "Text": "Script to Subtitles"}),
                             ui.Button({"ID": "BtnSortShootNotes", "Text": "Sort by Shoot Notes"}),
+                            ui.Button({"ID": "BtnSortOldFootage", "Text": "Sort Old Footage"}),
                             ui.Button({"ID": "BtnWritersReel", "Text": "Writer's Reel Layout"}),
                             ui.TextEdit({"ID": "Log", "ReadOnly": True,
                                          "Text": "Ready.\n", "Weight": 1}),
@@ -444,6 +445,7 @@ def build_main_panel():
     win.On.BtnPhotogFolders.Clicked = panel_action(on_create_photographer_folders, 'Create Photographer Folders')
     win.On.BtnRenameTracks.Clicked = panel_action(on_rename_tracks, 'Rename Video & Audio Tracks')
     win.On.BtnSortShootNotes.Clicked = panel_action(on_sort_shoot_notes, 'Sort by Shoot Notes')
+    win.On.BtnSortOldFootage.Clicked = panel_action(on_sort_old_footage, 'Sort Old Footage')
     win.On.BtnWritersReel.Clicked = panel_action(on_writers_reel, "Writer's Reel Layout")
     win.On.BtnExportStems.Clicked = panel_action(on_export_stems, 'Export Stems')
     win.On.BtnSubtitles.Clicked = panel_action(on_script_to_subtitles, 'Script to Subtitles')
@@ -553,7 +555,7 @@ PANEL_BUTTON_IDS = (
     "BtnLowerThirds", "BtnBinFinder", "BtnClipCount", "BtnColourCrossCheck",
     "BtnApplyClientColor", "BtnPhotogFolders", "BtnExportStems",
     "BtnMatchGrades", "BtnRenameTracks", "BtnAudioSync", "BtnSubtitles",
-    "BtnSortShootNotes", "BtnWritersReel", "BtnCheckUpdate", "BtnUpdate",
+    "BtnSortShootNotes", "BtnSortOldFootage", "BtnWritersReel", "BtnCheckUpdate", "BtnUpdate",
     "BtnPin", "BtnCollapse")
 BUILD_LABEL_HTML = (f'<span style="color:#8A9384; font-size:10px;'
                     f' letter-spacing:1px;">BUILD {BUILD_TAG}</span>')
@@ -603,7 +605,7 @@ def panel_action(handler, label):
 
 EARLIER_COPY_WINDOWS = (
     "ReportDlg", "SummaryDlg", "ConfirmDlg", "SubsDlg", "ColourDlg",
-    "MatchGradesDlg", "LimesDlg", "PhotogDlg", "ClipCountDlg", "SortDlg",
+    "MatchGradesDlg", "LimesDlg", "PhotogDlg", "ClipCountDlg", "SortDlg", "OldFootageDlg",
     "StemsDlg", "WRDlg", "XCPickerDlg", "XCProgressDlg", "XCReviewDlg",
     "XCSelectDlg", "UpdateChoiceDlg")
 
@@ -5243,6 +5245,271 @@ def on_create_photographer_folders(ev):
                   "Clips   Location   [area]"]
         log(f"Done. {created} folder(s) created, {moved} clip(s) moved.")
     report_dialog("Create Photographer Folders", header, rows)
+
+# ------------------------------------------------------------ Sort Old Footage
+OLD_FOOTAGE_FOLDER = "ZZZ_OLD FOOTAGE"
+OLD_RAW_FOLDERS = ("RAW-MEDIA", "RAW-FILES")   # looked for in this order
+OLD_MODERN_FROM = 2024                          # shoots from this year on are "modern"
+OLD_YEAR_RE = re.compile(r"(\d{4})\s*$")
+OLD_UNDATED_RE = re.compile(r"^TM\s*[-–]", re.IGNORECASE)
+
+
+def _old_shoot_key(name):
+    """One key per shoot however the folder name is spaced or cased:
+    "TM-BRENDAN 2023", "TM - Brendan  2023" and "TM – BRENDAN 2023" are
+    the same shoot."""
+    t = name.strip().upper().replace("–", "-")
+    t = re.sub(r"\s*-\s*", " - ", t)
+    return re.sub(r"\s+", " ", t)
+
+
+def _old_year(name):
+    m = OLD_YEAR_RE.search(name.strip())
+    return int(m.group(1)) if m else None
+
+
+def _old_raw_folder(media_pool):
+    root = media_pool.GetRootFolder()
+    for name in OLD_RAW_FOLDERS:
+        found = find_folder_by_name(root, name)
+        if found:
+            return found
+    return None
+
+
+def scan_old_footage(raw_folder):
+    """Every photographer folder under the raw folder, with where it sits.
+    -> {"folders": [(folder, parent, [path names below raw])],
+        "undated": [path text], "loose": [(path text, clips)]}
+    The ZZZ_OLD FOOTAGE folder itself is never scanned, and photographer
+    folders are never looked inside."""
+    out = {"folders": [], "undated": [], "loose": []}
+
+    def walk(folder, path):
+        for child in folder.GetSubFolderList() or []:
+            name = child.GetName().strip()
+            if not path and name.upper() == OLD_FOOTAGE_FOLDER:
+                continue
+            here = path + [name]
+            if _is_photographer_folder(child):
+                out["folders"].append((child, folder, path))
+                continue
+            if OLD_UNDATED_RE.match(name):
+                out["undated"].append(" / ".join(here))
+                continue
+            clips = len(child.GetClipList() or [])
+            if clips:
+                out["loose"].append((" / ".join(here), clips))
+            walk(child, here)
+    walk(raw_folder, [])
+    return out
+
+
+def old_footage_shoots(scan):
+    """[{"key", "label", "year", "count"}], newest year first, then the
+    shoot with the most locations."""
+    shoots = {}
+    for folder, _parent, _path in scan["folders"]:
+        name = folder.GetName().strip()
+        key = _old_shoot_key(name)
+        entry = shoots.setdefault(key, {"key": key, "names": {}, "year": _old_year(name), "count": 0})
+        entry["count"] += 1
+        entry["names"][name] = entry["names"].get(name, 0) + 1
+    out = []
+    for entry in shoots.values():
+        # the most used spelling; on a tie, the one already in house style
+        entry["label"] = max(entry["names"], key=lambda n: (entry["names"][n], n.strip().upper() == entry["key"], n))
+        out.append(entry)
+    out.sort(key=lambda e: (-(e["year"] or 0), -e["count"], e["label"]))
+    return out
+
+
+def old_footage_plan(scan, keep_key, keep_modern):
+    """Which photographer folders stay and which go to ZZZ_OLD FOOTAGE."""
+    keep, move = [], []
+    for item in scan["folders"]:
+        name = item[0].GetName().strip()
+        year = _old_year(name) or 0
+        stays = _old_shoot_key(name) == keep_key or (keep_modern and year >= OLD_MODERN_FROM)
+        (keep if stays else move).append(item)
+    return keep, move
+
+
+def _old_merge(media_pool, source, target):
+    """Put everything in `source` into `target` (same name, already in
+    ZZZ_OLD FOOTAGE from an earlier run). `source` is left empty."""
+    ok = True
+    clips = source.GetClipList() or []
+    if clips:
+        ok = bool(media_pool.MoveClips(list(clips), target)) and ok
+    for sub in list(source.GetSubFolderList() or []):
+        there = get_subfolder(target, sub.GetName())
+        if there:
+            ok = _old_merge(media_pool, sub, there) and ok
+        else:
+            ok = bool(media_pool.MoveFolders([sub], target)) and ok
+    return ok
+
+
+def _old_prune(media_pool, folder, keep_self, removed):
+    """Delete every empty folder below `folder` (and `folder` itself unless
+    keep_self). A folder is empty when it holds no clips, timelines or
+    folders once its own empty subfolders have gone."""
+    for sub in list(folder.GetSubFolderList() or []):
+        _old_prune(media_pool, sub, False, removed)
+    if keep_self or folder.GetClipList() or folder.GetSubFolderList():
+        return
+    name = folder.GetName()
+    try:
+        if media_pool.DeleteFolders([folder]):
+            removed.append(name)
+    except Exception:
+        pass
+
+
+def sort_old_footage_dialog(shoots, scan, raw_name):
+    """-> (keep_key, keep_modern) or (None, None) when cancelled."""
+    dlg_disp = bmd.UIDispatcher(ui)
+    result = {"key": None, "modern": False}
+    dlg = dlg_disp.AddWindow(
+        {"ID": "OldFootageDlg", "WindowTitle": "Sort Old Footage",
+         "Geometry": [220, 200, 520, 250], "StyleSheet": PANEL_QSS},
+        [ui.VGroup({"Spacing": 8}, [
+            ui.Label({"Text": "Photographer & Shoot Date?", "Weight": 0}),
+            ui.ComboBox({"ID": "OldShoot", "Weight": 0}),
+            ui.CheckBox({"ID": "OldModern", "Weight": 0, "Checked": False,
+                         "Text": f"Keep Modern Shoots ({OLD_MODERN_FROM} onwards)"}),
+            ui.Label({"ID": "OldSummary", "Text": "", "WordWrap": True, "Weight": 0}),
+            ui.HGroup({"Spacing": 8, "Weight": 0}, [
+                ui.Button({"ID": "BtnOldCancel", "Text": "Cancel"}),
+                ui.Button({"ID": "BtnOldRun", "Text": "Sort"}),
+            ]),
+        ])])
+    ditems = dlg.GetItems()
+    for entry in shoots:
+        ditems["OldShoot"].AddItem(f"{entry['label']}   ({entry['count']} location"
+                                   f"{'' if entry['count'] == 1 else 's'})")
+
+    def chosen():
+        index = int(ditems["OldShoot"].CurrentIndex or 0)
+        return shoots[min(max(index, 0), len(shoots) - 1)]["key"]
+
+    def refresh(_ev=None):
+        _keep, move = old_footage_plan(scan, chosen(), bool(ditems["OldModern"].Checked))
+        n_shoots = len({_old_shoot_key(f.GetName()) for f, _p, _x in move})
+        ditems["OldSummary"].Text = (
+            f"Everything else moves to {raw_name} / {OLD_FOOTAGE_FOLDER}:\n"
+            f"{len(move)} photographer folder(s) from {n_shoots} shoot(s)."
+            if move else "Nothing to move: every photographer folder would stay.")
+
+    def on_run(_ev):
+        result["key"], result["modern"] = chosen(), bool(ditems["OldModern"].Checked)
+        dlg_disp.ExitLoop()
+
+    def on_cancel(_ev):
+        dlg_disp.ExitLoop()
+
+    dlg.On.OldShoot.CurrentIndexChanged = guard(refresh)
+    dlg.On.OldModern.Clicked = guard(refresh)
+    dlg.On.BtnOldRun.Clicked = on_run
+    dlg.On.BtnOldCancel.Clicked = on_cancel
+    dlg.On.OldFootageDlg.Close = on_cancel
+    refresh()
+    hold_log_widget()
+    try:
+        dlg.Show()
+        run_loop_resilient(dlg_disp, "sort old footage dialog")
+        dlg.Hide()
+    finally:
+        release_log_widget()
+    return result["key"], result["modern"]
+
+
+def sort_old_footage(media_pool, raw_folder, scan, keep_key, keep_modern):
+    """Move every photographer folder that isn't kept into ZZZ_OLD FOOTAGE
+    inside the raw folder, rebuilding the location folders above it, then
+    delete every empty folder under the raw folder. -> report dict."""
+    keep, move = old_footage_plan(scan, keep_key, keep_modern)
+    rep = {"kept": len(keep), "moved": [], "failed": [], "removed": []}
+    if move:
+        zzz = get_subfolder(raw_folder, OLD_FOOTAGE_FOLDER) or media_pool.AddSubFolder(raw_folder, OLD_FOOTAGE_FOLDER)
+        made = {(): zzz}
+        for folder, _parent, path in move:
+            name = folder.GetName().strip()
+            where = " / ".join(path) or raw_folder.GetName()
+            try:
+                target = zzz
+                for depth in range(len(path)):
+                    step = tuple(path[:depth + 1])
+                    if step not in made:
+                        made[step] = (get_subfolder(target, path[depth])
+                                      or media_pool.AddSubFolder(target, path[depth]))
+                    target = made[step]
+                if not target:
+                    raise RuntimeError("couldn't make the location folders")
+                there = get_subfolder(target, name)
+                ok = _old_merge(media_pool, folder, there) if there else bool(media_pool.MoveFolders([folder], target))
+            except Exception as exc:
+                ok, where = False, f"{where} ({exc})"
+            (rep["moved"] if ok else rep["failed"]).append((name, where))
+    try:
+        media_pool.SetCurrentFolder(media_pool.GetRootFolder())   # never delete the folder on show
+    except Exception:
+        pass
+    _old_prune(media_pool, raw_folder, True, rep["removed"])
+    return rep
+
+
+def on_sort_old_footage(ev):
+    project, _, media_pool = get_context()
+    if not project:
+        log("No project open.")
+        return
+    raw_folder = _old_raw_folder(media_pool)
+    if not raw_folder:
+        log(f"Sort Old Footage: no {' or '.join(OLD_RAW_FOLDERS)} folder in the Media Pool.")
+        return
+    raw_name = raw_folder.GetName()
+    scan = scan_old_footage(raw_folder)
+    shoots = old_footage_shoots(scan)
+    if not shoots:
+        log(f"Sort Old Footage: no photographer folders (TM - NAME YEAR) found in {raw_name}."
+            " Create Photographer Folders can make them.")
+        return
+    keep_key, keep_modern = sort_old_footage_dialog(shoots, scan, raw_name)
+    if keep_key is None:
+        log("Sort Old Footage cancelled.")
+        return
+    label = next(e["label"] for e in shoots if e["key"] == keep_key)
+    log(f"Sort Old Footage -- keeping {label}"
+        + (f" and every shoot from {OLD_MODERN_FROM} on" if keep_modern else "") + ".")
+    rep = sort_old_footage(media_pool, raw_folder, scan, keep_key, keep_modern)
+
+    header = [f"Kept: {label}" + (f" and every shoot from {OLD_MODERN_FROM} on" if keep_modern else "")
+              + f" ({rep['kept']} photographer folder(s) left where they were).",
+              f"Moved {len(rep['moved'])} photographer folder(s) to {raw_name} / {OLD_FOOTAGE_FOLDER}."]
+    if rep["failed"]:
+        header.append(f"{len(rep['failed'])} couldn't be moved -- see the list.")
+    header.append(f"Deleted {len(rep['removed'])} empty folder(s).")
+    body = []
+    if rep["moved"]:
+        body.append("MOVED TO " + OLD_FOOTAGE_FOLDER)
+        body += [f"   {name}   [{where}]" for name, where in sorted(rep["moved"], key=lambda x: (x[1], x[0]))]
+    if rep["failed"]:
+        body += ["", "COULDN'T MOVE (left where it was)"]
+        body += [f"   {name}   [{where}]" for name, where in rep["failed"]]
+    if scan["undated"]:
+        body += ["", "LEFT ALONE: starts with TM - but has no year, so it can't be sorted"]
+        body += [f"   {p}" for p in scan["undated"]]
+    if scan["loose"]:
+        body += ["", "LEFT ALONE: clips sitting in a location with no photographer folder"
+                     " (Create Photographer Folders can fix these)"]
+        body += [f"   {n:>5} clip(s)   {p}" for p, n in scan["loose"]]
+    if rep["removed"]:
+        body += ["", "EMPTY FOLDERS DELETED"] + [f"   {n}" for n in rep["removed"]]
+    for line in header:
+        log("  " + line)
+    report_dialog("Sort Old Footage", header, body)
 
 
 def clip_count_dialog(media_pool):

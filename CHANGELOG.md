@@ -2,6 +2,13 @@
 
 Newest build at the top. The build number is the `BUILD_TAG` in the plugin and the `VERSION` file.
 
+## 2026-12-14.1
+
+- **New: Sort Old Footage.** Asks "Photographer & Shoot Date?" with a dropdown of every photographer folder (TM - NAME YEAR) found in RAW-MEDIA, newest first. Every photographer folder that isn't the chosen shoot moves to RAW-MEDIA / ZZZ_OLD FOOTAGE, inside a copy of the location folders it came from, so a location shot by Brendan 2023 and Thad 2026 keeps Thad where it is and gets a matching location under ZZZ_OLD FOOTAGE for Brendan. Folders move whole with their clips.
+- **Sort Old Footage:** "Keep Modern Shoots" also keeps every shoot from 2024 onwards. Only shoots from before 2024 move.
+- **Sort Old Footage:** empty folders under RAW-MEDIA are deleted afterwards, including locations left empty by the move. A folder is only deleted when it holds no clips, timelines or folders.
+- **Sort Old Footage:** small spelling differences in folder names ("TM-BRENDAN 2023", "TM - Brendan 2023") count as the same shoot. Folders that start with TM - but have no year, and locations with clips but no photographer folder, are left alone and listed in the report (Create Photographer Folders can fix the second kind). Running it again merges into the existing ZZZ_OLD FOOTAGE folders instead of making duplicates. Uses RAW-FILES if there is no RAW-MEDIA folder.
+
 ## 2026-12-07.15
 
 - **Script to Subtitles:** every caption now stays on screen for one second after its last word is spoken, then goes. If the next caption starts inside that second, it takes over at its own start, so a hold never overlaps or delays the caption after it. Caption text, line breaks and start times are unchanged; only the end times move.
